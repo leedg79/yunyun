@@ -99,3 +99,15 @@ button:disabled{opacity:.4;cursor:default}
 .score{font-size:3.4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;max-width:44rem;max-height:40vh;overflow-y:auto}.chips button{background:var(--cream);border-radius:.6rem;padding:.5rem .8rem;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 정답 화면·펜·말해 보기·새로 고침 */
+.res{border-radius:9rem;padding:.35rem 1rem;font-size:1.05rem}.res.good{background:var(--good-bg);color:var(--good)}.res.bad{background:var(--bad-bg);color:var(--bad)}
+.ans .ex{font-size:1.3rem}.ans .exko{font-size:1.02rem}.heard{min-height:1.4rem;font-size:.95rem;color:var(--soft)}.heard.good{color:var(--good);font-weight:700}
+.mates{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}.mates button{background:var(--cream);border-radius:.6rem;padding:.45rem .7rem;font-size:.92rem;min-height:2.5rem}.mates .en{font-weight:700}
+.gap{font-size:1.5rem}.gap b{border-bottom:3px solid var(--caramel)}
+.pen{flex:none;display:block;width:min(100%,46rem);height:min(11rem,34vh);margin:0 auto;border:2.5px solid var(--line);border-radius:1.1rem;background:#fff;color:var(--ink);font-family:var(--en);font-weight:700;font-size:3.4rem;text-align:center;letter-spacing:.06em;-webkit-user-select:text;user-select:text;outline:0;-webkit-appearance:none;appearance:none}.pen:focus{border-color:var(--caramel)}.pen::placeholder{font-family:var(--ko);font-weight:500;font-size:1.1rem;letter-spacing:0;color:#b99b78}
+.rf{position:relative}.rf.new::after{content:"";position:absolute;top:.35rem;right:.45rem;width:.6rem;height:.6rem;border-radius:9rem;background:var(--bad)}.rf.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+/* 아이패드: 문제와 정답 화면을 크게 */
+.tall .ask,.tall .study>div{gap:1.1rem}.tall .ask .big,.tall .study .big{font-size:4.8rem}.tall .big.long{font-size:3.5rem}.tall .ask .mean,.tall .study .mean{font-size:2rem}.tall .ask .muted{font-size:1.05rem}
+.tall .study .ex,.tall .gap{font-size:1.75rem}.tall .study .exko,.tall .ask .exko{font-size:1.3rem}.tall .opt{min-height:4.8rem;font-size:1.4rem}.tall .opt.en{font-size:1.8rem}.tall .slots{font-size:2.7rem}.tall .slots span{min-width:2.4rem;height:3.6rem}.tall .slots.long{font-size:2rem}.tall .slots.long span{min-width:1.8rem}
+.tall .pad button{height:3.7rem;font-size:1.5rem}.tall .pad .w{font-size:1.05rem}.tall .chunks{font-size:1.4rem}.tall .heard{font-size:1.15rem}.tall .wc .ex{font-size:1.4rem}.tall .wc .exko{font-size:1.12rem}.tall .say{height:3.1rem}.tall .say.xl{height:7rem;width:7rem}.tall .cmp .word{font-size:2.4rem}.tall .cmp.many .word{font-size:1.6rem}.tall .cmp .mean{font-size:1.3rem}.tall .cmp button{height:min(100%,16rem)}
+.study .l{container-type:inline-size}.study .l .big,.study .l .big.long{font-size:min(3.1rem,calc(150cqi / var(--n)))}.tall .study .l .big,.tall .study .l .big.long{font-size:min(4.8rem,calc(150cqi / var(--n)))}

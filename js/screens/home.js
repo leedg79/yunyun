@@ -1,5 +1,5 @@
-import { h, icon, mins, dialog } from '../ui.js'; import { plot, legend } from '../chart.js';
-import { checkQueue, quota, letterStat, nextNew, dayDate, day } from '../core/schedule.js';
+import { h, icon, dialog, toast } from '../ui.js'; import { plot, legend } from '../chart.js';
+import * as up from '../core/update.js'; import { VERSION } from '../version.js'; import { checkQueue, quota, letterStat, nextNew, dayDate, day } from '../core/schedule.js';
 const WHY = { weekend: '주말은 체크와 복습만', low: '점수에 맞춰 줄였어요', high: '점수가 좋아 늘렸어요', behind: '복습이 밀려 줄였어요' };
 export function plan(c) {
   const { S, book, t } = c, L = book.words, d = S.daily[t] || {}, check = checkQueue(L, S, t).length, q = quota(L, S, t);
@@ -7,7 +7,12 @@ export function plan(c) {
   const left = nextNew(L, S) ? Math.max(0, q.n - (d.nw || 0)) : 0;
   return { check, checked: d.q || 0, wrong, review: wrong > 0 || (any && !d.rv && (d.q > 0)), rv: d.rv, left, nw: d.nw || 0, why: q.why, q: q.n };
 }
+async function refresh(b, c) {
+  b.disabled = true; b.classList.add('spin'); try { if (!await up.check(true)) toast(`최신 버전이에요 (${VERSION})`); else { toast('새 버전을 받고 있어요.'); await c.save(); if (!await up.apply()) toast('새 버전이 아직 준비 중이에요. 몇 분 뒤에 다시 눌러 주세요.'); } }
+  catch { toast('인터넷 연결을 확인하고 다시 눌러 주세요.'); } b.disabled = false; b.classList.remove('spin');
+}
 export default function (v, c, p) {
+  const rb = h('button.ib.rf', { onclick: () => refresh(rb, c), 'aria-label': '새 버전 확인하고 새로 고침' }, icon('sync')); up.check().then(n => rb.classList.toggle('new', n)).catch(() => {});
   const { S, book, t } = c, x = plan(c), d = S.daily[t] || day(S, t), D = dayDate(t);
   const next = x.check ? 'check' : x.review ? 'review' : x.left ? 'learn' : null;
   const step = (id, ic, name, txt, done) => h('button.step' + (id === next ? '.next' : done ? '.done' : ''), { onclick: () => c.go(id), 'data-go': id }, icon(done && id !== next ? 'check' : ic), h('b', name), h('span', txt));
@@ -22,7 +27,7 @@ export default function (v, c, p) {
     const r = await dialog(l, h('div', lines.map(a => h('p', a))), [['닫기', 0], ['단어장', 'wb'], ...(s.done - s.marked ? [['이 글자 복습', 'rv', true]] : [])]);
     if (r === 'wb') c.go('wordbook', { letter: l }); if (r === 'rv') c.go('review', { letter: l });
   }
-  v.append(h('div.bar', h('h1', `${D.getUTCMonth() + 1}월 ${D.getUTCDate()}일 ${'일월화수목금토'[D.getUTCDay()]}요일`), h('span.muted.grow', nn ? `다음 단어 ${nn.word}` : '새 단어를 모두 배웠어요'), h('button.ib', { onclick: () => c.go('progress') }, icon('flag'), '배운 진도'), h('button.ib', { onclick: () => c.go('settings'), 'aria-label': '설정' }, icon('gear'))),
+  v.append(h('div.bar', h('h1', `${D.getUTCMonth() + 1}월 ${D.getUTCDate()}일 ${'일월화수목금토'[D.getUTCDay()]}요일`), h('span.muted.grow', nn ? `다음 단어 ${nn.word}` : '새 단어를 모두 배웠어요'), h('button.ib', { onclick: () => c.go('progress') }, icon('flag'), '배운 진도'), rb, h('button.ib', { onclick: () => c.go('settings'), 'aria-label': '설정' }, icon('gear'))),
     h('div.home', h('div.steps',
       step('check', 'pen', '체크하기', x.check ? `${x.check}문제` : x.checked ? '오늘 끝' : '아직 없음', !x.check && x.checked),
       step('review', 'redo', '복습하기', x.wrong ? `틀린 단어 ${x.wrong}개` : x.rv ? '오늘 끝' : x.review ? '집중 묶음' : '아직 없음', x.rv && !x.wrong),

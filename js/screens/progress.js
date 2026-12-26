@@ -4,7 +4,7 @@ export default function (v, c) {
   function draw() {
     lets.replaceChildren(...book.letters.map(x => h('button' + (x === l ? '.on' : ''), { onclick: () => { l = x; draw(); grid.scrollTop = 0; } }, x)));
     grid.replaceChildren(...L.filter(w => w.letter === l).map(w => { const r = S.words[w.k]; return h('button.mk' + (r ? r.st === 'M' ? '.m' : '.l' : ''), { onclick: () => tap(w), lang: 'en' }, w.word); }));
-    const m = L.filter(w => S.words[w.k]?.st === 'M').length; info.textContent = m ? `배웠다고 표시한 단어 ${m}개. 체크하기에서 하루 30개씩 뜻과 철자를 확인해요.` : '교재에서 마지막으로 배운 단어를 누르면 그 앞의 단어를 한꺼번에 표시해요.';
+    const m = L.filter(w => S.words[w.k]?.st === 'M').length; info.textContent = m ? `배웠다고 표시한 단어 ${m}개. 체크하기에서 하루 30개씩 확인해요.` : '교재에서 마지막으로 배운 단어를 누르면 그 앞의 단어를 한꺼번에 표시해요.';
   }
   async function tap(w) {
     const r = S.words[w.k], n = L.slice(0, w.i + 1).filter(x => !S.words[x.k]).length, bs = [['닫기', 0]];

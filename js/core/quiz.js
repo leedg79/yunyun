@@ -34,19 +34,32 @@ export function maskOf(w, book, rnd = Math.random) {
   return [...shuffle(v, rnd), ...shuffle(mid.filter(i => !v.includes(i)), rnd)].slice(0, n).sort((a, b) => a - b);
 }
 
+const homo = (w, book) => { const bad = new Set(mates(w, book, 'sound').map(x => x.id)); return c => !bad.has(c.id) && c.word.toLowerCase() !== w.word.toLowerCase() && !clash(w, c); };
+const four = (w, book, rnd, ok = c => !clash(w, c)) => shuffle([w, ...pick(w, book, mates(w, book, 'spell'), ok, 3, rnd)], rnd);
+// ask: 무엇을 보여주는지(word 단어 · sound 소리 · mean 뜻 · ex 예문) / show: 보기 글자 / side: 확인하는 쪽 / easy: 갓 배운 단어에도 냄
 export const TYPES = {
-  mean: { name: '뜻 고르기', easy: true, can: () => true,
-    make: (w, book, rnd) => ({ options: shuffle([w, ...pick(w, book, mates(w, book, 'spell'), c => !clash(w, c), 3, rnd)], rnd), show: 'mean' }) },
-  listen: { name: '듣고 고르기', easy: true, can: () => true,
-    make: (w, book, rnd) => { const bad = new Set(mates(w, book, 'sound').map(x => x.id)); return { options: shuffle([w, ...pick(w, book, mates(w, book, 'spell'), c => !bad.has(c.id) && c.word.toLowerCase() !== w.word.toLowerCase() && !clash(w, c), 3, rnd)], rnd), show: 'word' }; } },
-  blank: { name: '빈칸 채우기', can: (w, book) => !!maskOf(w, book, () => .5), make: (w, book, rnd) => ({ mask: maskOf(w, book, rnd) }) },
-  spell: { name: '철자 쓰기', can: w => lettersOnly(w.word).length > 1, make: w => ({ mask: [...w.word].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0) }) }
+  mean: { name: '뜻 고르기', easy: true, side: 'mean', ask: 'word', can: () => true, make: (w, b, r) => ({ options: four(w, b, r), show: 'mean' }) },
+  listen: { name: '듣고 단어 고르기', easy: true, side: 'mean', ask: 'sound', can: () => true, make: (w, b, r) => ({ options: four(w, b, r, homo(w, b)), show: 'word' }) },
+  hear: { name: '듣고 뜻 고르기', easy: true, side: 'mean', ask: 'sound', can: () => true, make: (w, b, r) => ({ options: four(w, b, r, homo(w, b)), show: 'mean' }) },
+  word: { name: '뜻 보고 단어 고르기', easy: true, side: 'mean', ask: 'mean', can: () => true, make: (w, b, r) => ({ options: four(w, b, r), show: 'word' }) },
+  cloze: { name: '예문에 맞는 단어 고르기', easy: true, side: 'mean', ask: 'ex', can: w => !!blankSentence(w), make: (w, b, r) => ({ options: four(w, b, r), show: 'word', ex: blankSentence(w) }) },
+  blank: { name: '빈칸 채우기', side: 'form', ask: 'mean', can: (w, b) => !!maskOf(w, b, () => .5), make: (w, b, r) => ({ mask: maskOf(w, b, r) }) },
+  spell: { name: '철자 쓰기', side: 'form', ask: 'mean', can: w => lettersOnly(w.word).length > 1, make: w => ({ mask: [...w.word].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0) }) }
 };
-export function chooseType(w, r, book, rnd = Math.random) {
-  const c = Object.keys(TYPES).filter(t => (r.ok >= 2 || TYPES[t].easy) && TYPES[t].can(w, book));
-  const d = c.filter(t => t !== r.lt);
-  return (d.length ? d : c)[Math.floor(rnd() * (d.length || c.length))];
+export const typesFor = (w, r, book) => {
+  const all = Object.keys(TYPES).filter(t => TYPES[t].can(w, book) && (r.st === 'M' || r.ok >= 2 || TYPES[t].easy));
+  const side = r.need ? all.filter(t => TYPES[t].side === r.need) : all; return side.length ? side : all;
+};
+// 한 회의 문제 종류를 고르게 섞음: 바로 앞과 같은 종류, 그 단어의 지난번 종류를 피하고 적게 나온 종류를 먼저
+export function planTypes(items, S, book, rnd = Math.random) {
+  const n = {}; let prev = '';
+  return items.map(({ w }) => { const r = S.words[w.k], c = typesFor(w, r, book), avoid = [t => t !== prev && t !== r.lt, t => t !== prev, () => true].map(f => c.filter(f)).find(x => x.length);
+    const lo = Math.min(...avoid.map(t => n[t] || 0)), best = avoid.filter(t => (n[t] || 0) === lo); prev = best[Math.floor(rnd() * best.length)]; n[prev] = (n[prev] || 0) + 1; return prev; });
 }
+export const easyType = (w, book, prev = '', rnd = Math.random) => { const c = Object.keys(TYPES).filter(t => TYPES[t].easy && t !== prev && TYPES[t].can(w, book)); return c[Math.floor(rnd() * c.length)]; };
+export const anyType = (w, book, prev = '', rnd = Math.random) => { const c = Object.keys(TYPES).filter(t => t !== prev && TYPES[t].can(w, book)); return c[Math.floor(rnd() * c.length)]; };
+export const matesOf = (w, book) => mates(w, book, 'spell').slice(0, 3);
+export const sameSound = (w, book) => [w, ...mates(w, book, 'sound')].map(x => lettersOnly(x.word));
 export const makeQ = (w, type, book, rnd = Math.random) => ({ w, type, ...TYPES[type].make(w, book, rnd) });
 
 // 집중 묶음: 배운 단어가 2개 이상인 묶음을 5~6단어까지. 철자가 비슷한 묶음은 각각 한 번 이상 맞힌 뒤에만

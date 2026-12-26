@@ -1,5 +1,5 @@
-import { h, bar, prog, icon, wordEl, meanEl, exEl, sayBtn, toast } from '../ui.js'; import { sayWord, sayEx, record, playBlob } from '../core/audio.js';
-import { learn, nextNew, quota, BUNDLE } from '../core/schedule.js'; import { shuffle, makeQ } from '../core/quiz.js'; import { askQ } from './question.js';
+import { h, bar, prog, wordEl, meanEl, exEl, sayBtn, toast } from '../ui.js'; import { sayWord, sayEx, autoSay } from '../core/audio.js'; import { speakTry } from './speak.js';
+import { learn, nextNew, quota, BUNDLE } from '../core/schedule.js'; import { shuffle, makeQ, easyType, anyType, TYPES } from '../core/quiz.js'; import { askQ } from './question.js';
 export default function (v, c, p) {
   const { S, book } = c, L = book.words; let live = true, cur = null; const q = quota(L, S, c.t), d = S.daily[c.t] || { nw: 0 };
   const top = h('div.grow', { style: 'display:flex' }), lab = h('span.muted'), box = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem' });
@@ -10,27 +10,27 @@ export default function (v, c, p) {
   v.append(bar('학습하기', () => c.go('home'), top, lab), box);
   const st = s || (S.ls = { phase: 'sift', ids: [], i: 0, todo: [] }), W = k => book.byK.get(k), show = (t, a, b) => { lab.textContent = t; top.replaceChildren(prog(a, b)); };
   const press = (...bs) => new Promise(ok => box.append(h('div.foot', bs.map(([t, val, main]) => h(main ? 'button.go' : 'button.sub', { onclick: () => ok(val) }, t)))));
-  const phases = {
-    // 1 아는 단어 거르기: 안다고 하면 뜻과 철자를 확인해 건너뜀
+  let prev = ''; const phases = {
+    // 1 아는 단어 거르기: 안다고 하면 한 문제로 확인해 건너뛰고, 3일 뒤 체크에서 나머지 쪽을 확인
     async sift() {
       while (live && st.ids.length < BUNDLE) { const w = nextNew(L, S, st.ids); if (!w) break; show(`아는 단어인지 보기 ${st.ids.length + 1} / ${BUNDLE}`, st.ids.length, BUNDLE);
-        box.replaceChildren(h('div.ask', wordEl(w), sayBtn('듣기', () => sayWord(w)))); sayWord(w); const a = await press(['처음 봐요', 0, true], ['알아요', 1]); if (!live) return;
-        let ok = a; if (a) for (const t of ['mean', 'spell']) { cur = askQ(box, makeQ(w, t, book)); ok = await cur; if (!live) return; if (!ok) break; }
-        if (ok) { learn(L, S, w, c.t, true); toast(`${w.word}: 7일 뒤에 다시 확인해요`); } else st.ids.push(w.k); c.save(); }
+        box.replaceChildren(h('div.ask', wordEl(w), sayBtn('듣기', () => sayWord(w)))); autoSay(w, 'ask'); const a = await press(['처음 봐요', 0, true], ['알아요', 1]); if (!live) return;
+        let ok = a, type = ''; if (a) { type = prev = anyType(w, book, prev); cur = askQ(box, makeQ(w, type, book)); ok = await cur; if (!live) return; }
+        if (ok) { learn(L, S, w, c.t, { side: TYPES[type].side, type }); toast(`${w.word}: 3일 뒤에 다시 확인해요`); } else st.ids.push(w.k); c.save(); }
       st.phase = st.ids.length ? 'show' : 'end'; st.i = 0;
     },
     // 2 보고 듣기
     async show() {
       for (; st.i < st.ids.length && live; st.i++) { const w = W(st.ids[st.i]); c.save(); show(`보고 듣기 ${st.i + 1} / ${st.ids.length}`, st.i, st.ids.length);
-        const rec = h('button.say', { onclick: async () => { rec.disabled = true; try { rec.lastChild.textContent = '말해 보세요'; const b = await record(); rec.lastChild.textContent = '비교해 들어요'; await sayWord(w); await playBlob(b); } catch { toast('마이크를 쓸 수 없어요. 듣고 따라 말해 보세요.'); } rec.disabled = false; rec.lastChild.textContent = '녹음해서 비교'; } }, icon('mic'), '녹음해서 비교');
-        box.replaceChildren(h('div.study', h('div.l', wordEl(w), w.chunks && h('div.chunks', w.chunks.join(' · ')), h('div.row', sayBtn('발음', () => sayWord(w)), navigator.mediaDevices && globalThis.MediaRecorder && rec)), h('div', meanEl(w), exEl(w), w.exKo && h('div.exko', w.exKo), h('div', sayBtn('예문 듣기', () => sayEx(w)))))); sayWord(w);
+        const sp = speakTry(w, book);
+        box.replaceChildren(h('div.study', h('div.l', wordEl(w), w.chunks && h('div.chunks', w.chunks.join(' · ')), h('div.row', sayBtn('발음', () => sayWord(w)), sp.btn), sp.out), h('div', meanEl(w), exEl(w), w.exKo && h('div.exko', w.exKo), h('div', sayBtn('예문 듣기', () => sayEx(w)))))); autoSay(w, 'first');
         const a = await press(...(st.i ? [['이전', -1]] : []), ['다음', 1, true]); if (!live) return; if (a < 0) st.i -= 2; }
       if (live) { st.phase = 'flip'; st.todo = shuffle(st.ids); }
     },
     // 3 떠올리기
     async flip() {
       while (st.todo.length && live) { const w = W(st.todo[0]); c.save(); show(`떠올리기 ${st.ids.length - new Set(st.todo).size + 1} / ${st.ids.length}`, st.ids.length - new Set(st.todo).size, st.ids.length);
-        box.replaceChildren(h('div.ask', wordEl(w), sayBtn('듣기', () => sayWord(w)), h('p.muted', '뜻을 먼저 떠올려 보세요'))); sayWord(w); await press(['뜻 보기', 1, true]); if (!live) return;
+        box.replaceChildren(h('div.ask', wordEl(w), sayBtn('듣기', () => sayWord(w)), h('p.muted', '뜻을 먼저 떠올려 보세요'))); autoSay(w, 'ask'); await press(['뜻 보기', 1, true]); if (!live) return;
         box.replaceChildren(h('div.ask', wordEl(w), meanEl(w), exEl(w), h('div.exko', w.exKo))); const ok = await press(['생각이 안 났어요', 0], ['떠올렸어요', 1, true]); if (!live) return; st.todo.shift(); if (!ok) st.todo.push(w.k); }
       if (live) { st.phase = 'quiz'; st.todo = shuffle(st.ids); }
     },
@@ -38,7 +38,7 @@ export default function (v, c, p) {
     async quiz() {
       const left = () => st.ids.filter(k => !S.words[k]).length; st.todo = st.todo.filter(k => !S.words[k]);
       while (st.todo.length && live) { const w = W(st.todo[0]); show(`바로 확인 ${st.ids.length - left() + 1} / ${st.ids.length}`, st.ids.length - left(), st.ids.length);
-        cur = askQ(box, makeQ(w, 'mean', book)); const ok = await cur; if (!live) return; st.todo.shift(); if (ok) learn(L, S, w, c.t); else st.todo.push(w.k); c.save(); }
+        prev = easyType(w, book, prev); cur = askQ(box, makeQ(w, prev, book)); const ok = await cur; if (!live) return; st.todo.shift(); if (ok) learn(L, S, w, c.t); else st.todo.push(w.k); c.save(); }
       if (live) st.phase = 'end';
     }
   };

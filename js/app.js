@@ -18,6 +18,7 @@ function fit() {
   rot.on = p; const w = p ? H : W, hh = p ? W : H; a.style.width = w + 'px'; a.style.height = hh + 'px'; a.style.transform = p ? `translateX(${W}px) rotate(90deg)` : '';
   const [pt, pr, pb, pl] = p ? [r, b, l, t] : [t, r, b, l], side = Math.max(pl, pr);
   for (const [k, v] of Object.entries({ pt, pb: Math.min(pb, 14), pl: side, pr: side })) a.style.setProperty('--' + k, v + 'px');
+  a.classList.toggle('tall', Math.min(w, hh) >= 600);
   document.documentElement.style.fontSize = Math.max(13, Math.min(22, hh / 24, w / 46)) + 'px'; dispatchEvent(new Event('refit'));
 }
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); fit();

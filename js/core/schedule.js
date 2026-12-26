@@ -9,27 +9,29 @@ export const dayDate = n => new Date(n * 864e5); // UTC로 읽을 것
 export const weekday = n => dayDate(n).getUTCDay();
 
 export const emptyState = () => ({ v: 1, book: null, words: {}, daily: {}, sweep: [], sweepRes: {}, sweepDone: {}, asked: {}, groupSeen: {}, stars: {}, ls: null, wb: {},
-  settings: { perDay: 15, weekend: false, auto: true, hideKo: false, hideEn: false } });
+  settings: { perDay: 15, weekend: false, auto: true, hideKo: false, hideEn: false, sound: 'less', input: 'pad' } });
 
+// need: 뜻(mean)과 철자(form) 중 아직 확인하지 않은 쪽. 첫 확인을 한 문제로 줄이고 3일 뒤 반대쪽을 물음
+export const other = side => side === 'form' ? 'mean' : 'form';
 // 기록: st L 학습함 · M 배웠다고 표시(확인 전) · D 모든 간격 통과 / lv 간격 단계 / due 다음 날짜 / last 마지막으로 본 날 / wr 복습 필요
 const base = t => ({ lv: 0, due: t + 1, last: t, ok: 0, ng: 0, lt: '', wr: 0 });
 export const learnedRec = t => ({ st: 'L', ...base(t) });
-export const knownRec = t => ({ st: 'L', ...base(t), lv: 2, due: t + IV[2], ok: 2 });
+export const knownRec = (t, side = '', type = '') => ({ st: 'L', ...base(t), lv: 1, due: t + IV[1], ok: 2, need: other(side), lt: type });
 export const markedRec = t => ({ st: 'M', ...base(t), due: t });
 
 export const day = (S, t) => (S.daily[t] ||= { learn: 0, review: 0, check: 0, book: 0, q: 0, ok: 0, nw: 0, kn: 0, mk: 0, rv: 0 });
 
 // 체크 결과 반영. 그날 첫 답만 부르도록 화면에서 보장함
-export function applyCheck(S, k, ok, t, { kind = 'due', type = '' } = {}) {
+export function applyCheck(S, k, ok, t, { kind = 'due', type = '', side = '' } = {}) {
   const r = S.words[k], d = day(S, t);
   d.q++; if (ok) d.ok++;
   if (kind === 'mark') d.mk++;
   r.lt = type;
-  if (!ok) { r.st = 'L'; r.ng++; r.lv = 0; r.due = t + 1; r.last = t; r.wr = 1; return r; }
+  if (!ok) { delete r.need; r.st = 'L'; r.ng++; r.lv = 0; r.due = t + 1; r.last = t; r.wr = 1; return r; }
   r.ok++;
   if (kind === 'sweep') return r;               // 누적 점검에서 맞힌 것은 원래 일정을 그대로 둠
-  if (kind === 'mark') { r.st = 'L'; r.lv = 2; r.due = t + IV[2]; r.ok = Math.max(2, r.ok); }
-  else if (r.lv + 1 >= IV.length) { r.st = 'D'; r.lv = IV.length; r.due = null; }
+  if (kind === 'mark') { r.st = 'L'; r.lv = 1; r.due = t + IV[1]; r.ok = Math.max(2, r.ok); r.need = other(side); }
+  else if (delete r.need && r.lv + 1 >= IV.length) { r.st = 'D'; r.lv = IV.length; r.due = null; }
   else { r.lv++; r.due = t + IV[r.lv]; }
   r.last = t;
   return r;
@@ -84,8 +86,8 @@ function maybeSweep(list, S, w, t) {
   S.sweepDone[tag] = t;
   S.sweep = [...new Set([...S.sweep, ...sampleSweep(list, S, t)])];
 }
-export function learn(list, S, w, t, known = false) {
-  S.words[w.k] = known ? knownRec(t) : learnedRec(t);
+export function learn(list, S, w, t, known = null) {
+  S.words[w.k] = known ? knownRec(t, known.side, known.type) : learnedRec(t);
   day(S, t)[known ? 'kn' : 'nw']++;
   maybeSweep(list, S, w, t);
 }
