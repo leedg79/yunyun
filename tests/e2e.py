@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         p.click('.bar .ib');p.wait_for_selector('.home')
         print(dd,'일째',st("({...Object.values(S.daily).at(-1)})"),p.inner_text('.steps').replace('\n',' '))
     print('본 문제 종류',seen);assert set(KIND.values())|{'cmp'}<=seen;print('종류별 문제 수',tot)
-    sn=[x for x in snds[1:120]];print('답한 뒤 발음: 맞힘',{d for k,o,d in sn if o},'틀림',{d for k,o,d in sn if not o});assert {d for k,o,d in sn if o}<={0}
+    sn=[x for x in snds[1:120]];q={(k in('listen','hear'),o):{d for k2,o2,d in sn if (k2 in('listen','hear'))==(k in('listen','hear')) and o2==o} for k,o,_ in sn};print('자동 발음 수 (듣기 문제, 맞힘)',q);assert q[(False,True)]=={0} and q[(False,False)]=={1} and max(q[(True,True)])<=1
     # 말해 보기·펜 입력
     p.click('.step.book');p.click('.bar .ib')
     r_=p.evaluate('''async()=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js'),z=await import('./js/core/quiz.js');const w=s.book.byK.get('castle');s.S.settings.input='pen';const b=document.createElement('div');b.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem';b.id='tb';const v=document.querySelector('#view');v.replaceChildren(b);window.__r=q.askQ(b,z.makeQ(w,'spell',s.book));return document.querySelector('.pen').getAttribute('autocorrect')}''');assert r_=='off'
