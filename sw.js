@@ -1,0 +1,6 @@
+// tools/build-sw.mjs가 만듦
+const CACHE = 'yunyun-1.0.0';
+const ASSETS = ['./', './css/app.css', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './index.html', './js/app.js', './js/chart.js', './js/core/audio.js', './js/core/quiz.js', './js/core/schedule.js', './js/core/store.js', './js/core/timer.js', './js/core/zip.js', './js/screens/check.js', './js/screens/history.js', './js/screens/home.js', './js/screens/learn.js', './js/screens/progress.js', './js/screens/question.js', './js/screens/review.js', './js/screens/settings.js', './js/screens/setup.js', './js/screens/wordbook.js', './js/ui.js', './js/version.js', './manifest.webmanifest'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('yunyun-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || (e.request.mode === 'navigate' ? caches.match('./') : null) || fetch(e.request))); });

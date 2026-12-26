@@ -1,0 +1,67 @@
+// 문제 만들기. 새 문제 종류는 TYPES에 항목 하나를 추가하면 됨
+export const shuffle = (a, r = Math.random) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const lettersOnly = s => s.toLowerCase().replace(/[^a-z]/g, '');
+
+export function prepBook(b) {
+  const n = {};
+  b.words.forEach((w, i) => { const x = w.word.toLowerCase(); n[x] = (n[x] || 0) + 1; w.k = n[x] > 1 ? x + '#' + n[x] : x; w.i = i; });
+  b.byId = new Map(b.words.map(w => [w.id, w])); b.byK = new Map(b.words.map(w => [w.k, w]));
+  b.letters = [...new Set(b.words.map(w => w.letter))];
+  b.mates = { spell: new Map(), sound: new Map() };
+  (b.groups || []).forEach((g, i) => { g.i = i; const m = b.mates[g.type]; if (m) for (const x of g.words) m.set(x, [...new Set([...(m.get(x) || []), ...g.words.filter(y => y !== x)])]); });
+  return b;
+}
+const tok = m => m.replace(/\([^)]*\)/g, '').split(/[;,]/).map(s => s.trim()).filter(Boolean);
+const clash = (a, b) => a.id === b.id || (a.avoid || []).includes(b.id) || (b.avoid || []).includes(a.id) || tok(a.mean).some(x => tok(b.mean).includes(x));
+
+function pick(w, book, first, ok, n, rnd) {
+  const out = [], add = c => { if (out.length < n && ok(c) && !out.some(o => o === c || clash(o, c))) out.push(c); };
+  shuffle(first, rnd).slice(0, 2).forEach(add);
+  const near = shuffle(book.words.filter(x => Math.abs(x.i - w.i) < 250 && x.pos.split(',')[0] === w.pos.split(',')[0]), rnd);
+  near.forEach(add); if (out.length < n) shuffle(book.words, rnd).forEach(add);
+  return out;
+}
+const mates = (w, book, t) => (book.mates[t].get(w.id) || []).map(i => book.byId.get(i)).filter(Boolean);
+
+// 빈칸 자리: 헷갈리는 짝이 있으면 다른 글자를, 없으면 가운데 모음을 우선
+export function maskOf(w, book, rnd = Math.random) {
+  const s = w.word, pos = [...s].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0);
+  if (pos.length < 3) return null;
+  const m = mates(w, book, 'spell').filter(x => x.word.length === s.length)[0];
+  if (m) { const d = pos.filter(i => m.word[i].toLowerCase() !== s[i].toLowerCase()); if (d.length && d.length <= 3) return d; }
+  const n = pos.length <= 4 ? 1 : pos.length <= 7 ? 2 : 3, mid = pos.slice(1);
+  const v = mid.filter(i => /[aeiou]/i.test(s[i]));
+  return [...shuffle(v, rnd), ...shuffle(mid.filter(i => !v.includes(i)), rnd)].slice(0, n).sort((a, b) => a - b);
+}
+
+export const TYPES = {
+  mean: { name: '뜻 고르기', easy: true, can: () => true,
+    make: (w, book, rnd) => ({ options: shuffle([w, ...pick(w, book, mates(w, book, 'spell'), c => !clash(w, c), 3, rnd)], rnd), show: 'mean' }) },
+  listen: { name: '듣고 고르기', easy: true, can: () => true,
+    make: (w, book, rnd) => { const bad = new Set(mates(w, book, 'sound').map(x => x.id)); return { options: shuffle([w, ...pick(w, book, mates(w, book, 'spell'), c => !bad.has(c.id) && c.word.toLowerCase() !== w.word.toLowerCase() && !clash(w, c), 3, rnd)], rnd), show: 'word' }; } },
+  blank: { name: '빈칸 채우기', can: (w, book) => !!maskOf(w, book, () => .5), make: (w, book, rnd) => ({ mask: maskOf(w, book, rnd) }) },
+  spell: { name: '철자 쓰기', can: w => lettersOnly(w.word).length > 1, make: w => ({ mask: [...w.word].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0) }) }
+};
+export function chooseType(w, r, book, rnd = Math.random) {
+  const c = Object.keys(TYPES).filter(t => (r.ok >= 2 || TYPES[t].easy) && TYPES[t].can(w, book));
+  const d = c.filter(t => t !== r.lt);
+  return (d.length ? d : c)[Math.floor(rnd() * (d.length || c.length))];
+}
+export const makeQ = (w, type, book, rnd = Math.random) => ({ w, type, ...TYPES[type].make(w, book, rnd) });
+
+// 집중 묶음: 배운 단어가 2개 이상인 묶음을 5~6단어까지. 철자가 비슷한 묶음은 각각 한 번 이상 맞힌 뒤에만
+export function focusGroups(book, S, t, rnd = Math.random) {
+  const known = (g, x) => { const w = book.byId.get(x), r = w && S.words[w.k]; return r && r.st !== 'M' && (g.type !== 'spell' || r.ok > 0) ? w : null; };
+  const c = (book.groups || []).map(g => ({ g, ws: g.words.map(x => known(g, x)).filter(Boolean).slice(0, 6) })).filter(x => x.ws.length > 1)
+    .map(x => ({ ...x, p: (S.groupSeen[book.id + ':' + x.g.i] ?? -999) - (x.ws.some(w => S.words[w.k].wr || S.words[w.k].ng > 0) ? 14 : 0) + rnd() * 5 })).sort((a, b) => a.p - b.p);
+  const out = [], used = new Set(); let n = 0;
+  for (const x of c) { if (n >= 5) break; if (n + x.ws.length > 6 || x.ws.some(w => used.has(w.k))) continue; out.push(x); x.ws.forEach(w => used.add(w.k)); n += x.ws.length; }
+  return out;
+}
+// 같은 단어 사이에 다른 단어를 두고 두 번 나오게 배열
+export function spaced(ws, rnd = Math.random) { const a = shuffle(ws, rnd); return a.length < 3 ? [...a, ...a] : [...a, ...a.slice(0, 1), ...shuffle(a.slice(1), rnd)]; }
+export function blankSentence(w) {
+  if (w.skipEx || /[ .,']/.test(w.word)) return null;
+  const m = w.ex.match(new RegExp('\\b' + w.word.replace(/-/g, '\\-') + '\\b', 'i'));
+  return m ? [w.ex.slice(0, m.index), w.ex.slice(m.index + m[0].length)] : null;
+}

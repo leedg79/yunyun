@@ -1,0 +1,6 @@
+*.zip
+*.mp3
+*.xlsx
+book.json
+node_modules
+__pycache__

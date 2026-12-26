@@ -1,0 +1,14 @@
+import { h, bar, dialog, tell, toast } from '../ui.js'; import { listBooks, useBook, replaceState } from '../core/store.js'; import { emptyState, dayDate } from '../core/schedule.js'; import { pickBook } from './setup.js'; import { VERSION } from '../version.js';
+export default function (v, c) {
+  const { S } = c, set = S.settings, list = h('div.scroll', { style: 'flex:1' });
+  const seg = (key, opts) => { const e = h('div.seg'), d = () => e.replaceChildren(...opts.map(([x, l]) => h('button' + (set[key] === x ? '.on' : ''), { onclick: () => { set[key] = x; c.save(); d(); } }, l))); d(); return e; };
+  const row = (t, p, ...x) => h('div.set', h('div', h('b', t), p && h('p', p)), ...x);
+  async function backup() { const D = dayDate(c.t).toISOString().slice(0, 10), f = new File([JSON.stringify({ app: 'yunyun-vocab', v: 1, saved: D, state: S })], `영단어_기록_${D}.json`, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const a = h('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); }
+  function restore() { const f = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none' }); f.addEventListener('change', async () => { try { const o = JSON.parse(await f.files[0].text()); if (o.app !== 'yunyun-vocab' || !o.state?.words) throw 0; if (!await dialog('이 기록으로 바꿀까요?', `${o.saved}에 저장한 기록이에요. 지금 기록은 사라져요.`, [['취소', 0], ['바꾸기', 1, true]])) return; await replaceState(o.state); toast('기록을 불러왔어요.'); c.go('home'); } catch { tell('기록 파일이 아니에요', '이 앱에서 저장한 영단어_기록 파일을 골라 주세요.'); } }); document.body.append(f); f.click(); setTimeout(() => f.remove(), 6e5); }
+  const books = h('div.row'); listBooks().then(bs => books.replaceChildren(...bs.map(b => h('button.ib' + (b.id === S.book ? '.on' : ''), { onclick: async () => { if (b.id !== S.book) { await useBook(b.id); c.go('settings'); } } }, b.title)), h('button.ib', { onclick: () => pickBook(() => c.go('home')) }, '교재 추가')));
+  list.append(row('하루 새 단어', '한 묶음이 5개예요.', seg('perDay', [[5, '5'], [10, '10'], [15, '15'], [20, '20']])), row('자동 조절', '최근 세 번 모두 90점 이상이면 늘리고, 80점 미만이거나 복습이 밀리면 줄여요.', seg('auto', [[true, '켬'], [false, '끔']])), row('주말에도 새 단어', '끄면 주말에는 체크와 복습만 해요.', seg('weekend', [[true, '켬'], [false, '끔']])),
+    row('교재', '같은 단어의 기억 기록은 교재끼리 함께 써요.', books), row('기록 백업', '앱을 지우거나 기기를 바꾸기 전에 파일로 저장해 두세요. 교재 파일은 따로 보관해야 해요.', h('button.ib', { onclick: backup }, '파일로 저장'), h('button.ib', { onclick: restore }, '불러오기')),
+    row('기록 지우기', '배운 단어와 학습 시간이 모두 사라져요.', h('button.ib', { onclick: async () => { if (await dialog('모든 기록을 지울까요?', '되돌릴 수 없어요. 필요하면 먼저 백업해 주세요.', [['취소', 0, true], ['모두 지우기', 1]])) { await replaceState(emptyState()); c.go('home'); } } }, '모두 지우기')), row('버전', VERSION));
+  v.append(bar('설정', () => c.go('home')), list);
+}
