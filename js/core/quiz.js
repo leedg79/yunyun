@@ -12,7 +12,7 @@ export function prepBook(b) {
   return b;
 }
 const tok = m => m.replace(/\([^)]*\)/g, '').split(/[;,]/).map(s => s.trim()).filter(Boolean);
-const clash = (a, b) => a.id === b.id || (a.avoid || []).includes(b.id) || (b.avoid || []).includes(a.id) || tok(a.mean).some(x => tok(b.mean).includes(x));
+export const clash = (a, b) => a.id === b.id || (a.avoid || []).includes(b.id) || (b.avoid || []).includes(a.id) || tok(a.mean).some(x => tok(b.mean).includes(x));
 
 function pick(w, book, first, ok, n, rnd) {
   const out = [], add = c => { if (out.length < n && ok(c) && !out.some(o => o === c || clash(o, c))) out.push(c); };
@@ -43,11 +43,12 @@ export const TYPES = {
   hear: { name: '듣고 뜻 고르기', easy: true, side: 'mean', ask: 'sound', can: () => true, make: (w, b, r) => ({ options: four(w, b, r, homo(w, b)), show: 'mean' }) },
   word: { name: '뜻 보고 단어 고르기', easy: true, side: 'mean', ask: 'mean', can: () => true, make: (w, b, r) => ({ options: four(w, b, r), show: 'word' }) },
   cloze: { name: '예문에 맞는 단어 고르기', easy: true, side: 'mean', ask: 'ex', can: w => !!blankSentence(w), make: (w, b, r) => ({ options: four(w, b, r), show: 'word', ex: blankSentence(w) }) },
+  order: { name: '예문 완성하기', learnOnly: true, side: 'mean', ask: 'ko', can: w => !!orderTokens(w), make: (w, b, r) => { const o = orderTokens(w); let s = shuffle(o.tokens, r); for (let i = 0; i < 5 && s.join(' ') === o.tokens.join(' '); i++) s = shuffle(o.tokens, r); return { ...o, pool: s }; } },
   blank: { name: '빈칸 채우기', side: 'form', ask: 'mean', can: (w, b) => !!maskOf(w, b, () => .5), make: (w, b, r) => ({ mask: maskOf(w, b, r) }) },
   spell: { name: '철자 쓰기', side: 'form', ask: 'mean', can: w => lettersOnly(w.word).length > 1, make: w => ({ mask: [...w.word].map((c, i) => /[a-z]/i.test(c) ? i : -1).filter(i => i >= 0) }) }
 };
 export const typesFor = (w, r, book) => {
-  const all = Object.keys(TYPES).filter(t => TYPES[t].can(w, book) && (r.st === 'M' || r.ok >= 2 || TYPES[t].easy));
+  const all = Object.keys(TYPES).filter(t => !TYPES[t].learnOnly && TYPES[t].can(w, book) && (r.st === 'M' || r.ok >= 2 || TYPES[t].easy));
   const side = r.need ? all.filter(t => TYPES[t].side === r.need) : all; return side.length ? side : all;
 };
 // 한 회의 문제 종류를 고르게 섞음: 바로 앞과 같은 종류, 그 단어의 지난번 종류를 피하고 적게 나온 종류를 먼저
@@ -57,7 +58,7 @@ export function planTypes(items, S, book, rnd = Math.random) {
     const lo = Math.min(...avoid.map(t => n[t] || 0)), best = avoid.filter(t => (n[t] || 0) === lo); prev = best[Math.floor(rnd() * best.length)]; n[prev] = (n[prev] || 0) + 1; return prev; });
 }
 export const easyType = (w, book, prev = '', rnd = Math.random) => { const c = Object.keys(TYPES).filter(t => TYPES[t].easy && t !== prev && TYPES[t].can(w, book)); return c[Math.floor(rnd() * c.length)]; };
-export const anyType = (w, book, prev = '', rnd = Math.random) => { const c = Object.keys(TYPES).filter(t => t !== prev && TYPES[t].can(w, book)); return c[Math.floor(rnd() * c.length)]; };
+export const anyType = (w, book, prev = '', rnd = Math.random) => { const c = Object.keys(TYPES).filter(t => t !== prev && !TYPES[t].learnOnly && TYPES[t].can(w, book)); return c[Math.floor(rnd() * c.length)]; };
 export const matesOf = (w, book) => mates(w, book, 'spell').slice(0, 3);
 export const sameSound = (w, book) => [w, ...mates(w, book, 'sound')].map(x => lettersOnly(x.word));
 export const makeQ = (w, type, book, rnd = Math.random) => ({ w, type, ...TYPES[type].make(w, book, rnd) });
@@ -71,8 +72,11 @@ export function focusGroups(book, S, t, rnd = Math.random) {
   for (const x of c) { if (n >= 5) break; if (n + x.ws.length > 6 || x.ws.some(w => used.has(w.k))) continue; out.push(x); x.ws.forEach(w => used.add(w.k)); n += x.ws.length; }
   return out;
 }
-// 같은 단어 사이에 다른 단어를 두고 두 번 나오게 배열
-export function spaced(ws, rnd = Math.random) { const a = shuffle(ws, rnd); return a.length < 3 ? [...a, ...a] : [...a, ...a.slice(0, 1), ...shuffle(a.slice(1), rnd)]; }
+// 예문 낱말 순서 맞추기: 한 문장, 낱말 3~8개만
+export function orderTokens(w) {
+  if (w.skipEx || !w.exKo || /[.!?,]./.test(w.ex.replace(/[.!?]$/, '').replace(/\d,\d/g, ''))) return null;
+  const m = w.ex.match(/^(.*?)([.!?])$/); if (!m) return null; const tokens = m[1].split(/\s+/); return tokens.length >= 3 && tokens.length <= 8 ? { tokens, end: m[2] } : null;
+}
 export function blankSentence(w) {
   if (w.skipEx || /[ .,']/.test(w.word)) return null;
   const m = w.ex.match(new RegExp('\\b' + w.word.replace(/-/g, '\\-') + '\\b', 'i'));

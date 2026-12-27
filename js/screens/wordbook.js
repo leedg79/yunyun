@@ -1,6 +1,6 @@
-import { h, bar, icon, meanEl, exEl, sayBtn, toast } from '../ui.js'; import { sayWord, sayEx, stop } from '../core/audio.js'; import { rot } from '../app.js'; import { touch } from '../core/timer.js';
+import { h, bar, icon, meanEl, exEl, sayBtn, toast, fits } from '../ui.js'; import { sayWord, sayEx, stop } from '../core/audio.js'; import { touch } from '../core/timer.js';
 export default function (v, c, p) {
-  const { S, book } = c, set = S.settings, per = () => { const a = document.getElementById('app'); return a.offsetHeight >= 600 ? 3 : 2; };
+  const { S, book } = c, set = S.settings, per = () => fits() ? 3 : 2;
   let n = per(), star = false, L = book.words, i = Math.max(0, book.words.findIndex(w => w.k === S.wb[book.id])), auto = 0; if (p.letter) i = L.findIndex(w => w.letter === p.letter);
   const grid = h('div.wb'), lets = h('div.lets'), pos = h('span.muted');
   const tog = (key, label) => { const b = h('button.ib' + (set[key] ? '.on' : ''), { 'aria-pressed': !!set[key] + '', onclick: () => { set[key] = !set[key]; b.classList.toggle('on', set[key]); b.setAttribute('aria-pressed', !!set[key] + ''); c.save(); draw(); } }, label); return b; };
@@ -19,7 +19,7 @@ export default function (v, c, p) {
   }
   const move = d => { if (auto) halt(); const j = i + d * n; if (j >= L.length || (d < 0 && i === 0)) return; i = Math.max(0, j); draw(); };
   const pv = h('button.ib', { onclick: () => move(-1) }, '이전'), nx = h('button.ib', { onclick: () => move(1) }, '다음');
-  let sx = null; const at = e => rot.on ? [e.clientY, e.clientX] : [e.clientX, e.clientY];
+  let sx = null; const at = e => [e.clientX, e.clientY];
   grid.addEventListener('pointerdown', e => { sx = at(e); }); grid.addEventListener('pointerup', e => { if (!sx) return; const [x, y] = at(e), dx = x - sx[0], dy = y - sx[1]; sx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1); }); grid.addEventListener('pointercancel', () => { sx = null; }); grid.style.touchAction = 'pan-y'; 
   const kd = e => { if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') move(-1); }; addEventListener('keydown', kd); const rf = () => { const x = per(); if (x !== n) { n = x; draw(); } }; addEventListener('refit', rf);
   v.append(bar('단어장', () => c.go('home'), h('div.grow'), tog('hideEn', '철자 가리기'), tog('hideKo', '뜻 가리기'), sb, ab), grid, h('div.bar', pv, lets, pos, nx)); draw();

@@ -1,5 +1,5 @@
 // 문제 하나 → 답 → 정답 화면(뜻·예문) → 다음. 체크하기와 학습하기가 함께 씀
-import { h, sayBtn, meanEl, exEl, wordEl, fits, toast } from '../ui.js'; import { sayWord, sayEx, autoSay } from '../core/audio.js'; import { TYPES, lettersOnly, matesOf } from '../core/quiz.js'; import { S, book, save } from '../core/store.js'; import { speakTry } from './speak.js'; import { rot } from '../app.js';
+import { h, sayBtn, meanEl, exEl, wordEl, fits } from '../ui.js'; import { sayWord, sayEx, autoSay } from '../core/audio.js'; import { TYPES, lettersOnly, matesOf } from '../core/quiz.js'; import { S, book, save } from '../core/store.js'; import { speakTry } from './speak.js';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export function answerView(box, w, { ok, mine } = {}) {
   const sp = speakTry(w, book), ms = matesOf(w, book);
@@ -8,19 +8,27 @@ export function answerView(box, w, { ok, mine } = {}) {
     h('div', meanEl(w), !w.skipEx && [exEl(w), w.exKo && h('div.exko', w.exKo), h('div', sayBtn('예문 듣기', () => sayEx(w)))], ms.length > 0 && h('div.mates', h('span.muted', '헷갈리는 단어'), ms.map(m => h('button', { onclick: () => sayWord(m) }, h('span.en', m.word), ' ', m.mean.split(/[;,]/)[0]))))),
     h('div.foot', h('button.go', { onclick: () => done() }, '다음'))));
 }
-export function askQ(box, q) {
+// onAnswer: 답한 바로 그때 부름(게이지를 바로 채우는 데 씀)
+export function askQ(box, q, onAnswer) {
   const { w } = q, T = TYPES[q.type]; let off = () => {};
   const p = new Promise(done => {
-    const finish = async (ok, mine) => { off(); if (q.options) await wait(ok ? 350 : 700); if (!box.isConnected) return; autoSay(w, ok ? 'right' : 'wrong'); await answerView(box, w, { ok, mine }); done(ok); };
-    const head = { word: () => wordEl(w), sound: () => sayBtn('다시 듣기', () => sayWord(w), '.xl'), mean: () => meanEl(w), ex: () => [h('div.ex.gap', { lang: 'en' }, q.ex?.[0], h('b', '　　　　'), q.ex?.[1]), h('div.exko', w.exKo)] }[T.ask];
+    const finish = async (ok, mine) => { off(); onAnswer?.(ok); if (q.options) await wait(ok ? 350 : 700); if (!box.isConnected) return; autoSay(w, ok ? 'right' : 'wrong'); await answerView(box, w, { ok, mine }); done(ok); };
+    const head = { word: () => wordEl(w), sound: () => sayBtn('다시 듣기', () => sayWord(w), '.xl'), mean: () => meanEl(w), ex: () => [h('div.ex.gap', { lang: 'en' }, q.ex?.[0], h('b', '　　　　'), q.ex?.[1]), h('div.exko', w.exKo)], ko: () => h('div.mean', w.exKo) }[T.ask];
     if (q.options) {
       let used = false; const say = o => q.show === 'word' ? o.word : o.mean;
       const all = q.options.map(o => [o, h('button.opt' + (q.show === 'word' ? '.en' : ''), { onclick: () => { if (used) return; used = true; const ok = o === w; for (const [x, b] of all) { b.style.pointerEvents = 'none'; if (x === w) b.classList.add('good'); else if (x === o) b.classList.add('bad'); } finish(ok, say(o)); } }, say(o))]);
       box.replaceChildren(h('div.ask', h('div.muted', T.name), head(), T.ask === 'word' && sayBtn('듣기', () => sayWord(w))), h('div.opts', all.map(x => x[1])));
       const kd = e => { const i = '1234'.indexOf(e.key); if (i >= 0) all[i]?.[1].click(); }; addEventListener('keydown', kd); off = () => removeEventListener('keydown', kd);
-    } else if (S.settings.input === 'pen' && fits()) pen(); else pad();
+    } else if (q.type === 'order') order(); else if (S.settings.input === 'pen' && fits()) pen(); else pad();
     // 뜻이 비슷한 단어가 있으면 첫 글자를 알려 줌
     function top(...x) { const first = w.word.match(/[a-z]/i)?.[0]; return h('div.ask', h('div.muted', T.name, q.type === 'spell' && w.avoid?.length > 0 && `, ${first}로 시작해요`), h('div.row', head(), sayBtn('듣기', () => sayWord(w))), ...x); }
+    // 섞인 낱말을 눌러 예문 만들기. 놓은 낱말을 누르면 돌아감
+    function order() {
+      const put = []; let over = false; const line = h('div.line', { lang: 'en' }), pool = h('div.pool', { lang: 'en' });
+      const end = ok => { if (!over) { over = true; finish(ok, ok ? '' : put.map(i => q.pool[i]).join(' ')); } }, okb = h('button.go', { onclick: () => end(put.map(i => q.pool[i]).join(' ') === q.tokens.join(' ')), disabled: true }, '확인');
+      const draw = () => { okb.disabled = put.length < q.pool.length; line.replaceChildren(...put.map((i, j) => h('button.tok', { onclick: () => { if (!over) { put.splice(j, 1); draw(); } } }, q.pool[i])), h('span.tokend', q.end)); pool.replaceChildren(...q.pool.map((x, i) => h('button.tok' + (put.includes(i) ? '.used' : ''), { disabled: put.includes(i), onclick: () => { if (!over && !put.includes(i)) { put.push(i); draw(); } } }, x))); };
+      box.replaceChildren(h('div.ask', h('div.muted', T.name), head(), line, pool), h('div.foot', h('button.sub', { onclick: () => end(false) }, '모르겠어요'), okb)); draw();
+    }
     function swap(to) { S.settings.input = to; save(); off(); to === 'pen' ? pen() : pad(); }
     function pad() {
       const val = {}; let i = 0, over = false; const m = q.mask, ch = [...w.word], slots = h('div.slots' + (ch.length > 10 ? '.long' : ''), { lang: 'en' });
@@ -40,7 +48,6 @@ export function askQ(box, q) {
       const sub = () => { if (over || !lettersOnly(inp.value)) return; over = true; inp.blur(); finish(lettersOnly(inp.value) === lettersOnly(w.word), inp.value.replace(/\s+/g, ' ').trim()); }, okb = h('button.go', { onclick: sub, disabled: true }, '확인');
       inp.addEventListener('input', () => { okb.disabled = !lettersOnly(inp.value); }); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sub(); } });
       box.replaceChildren(top(hint), inp, h('div.foot', h('button.sub', { onclick: () => swap('pad') }, '글자판'), h('button.sub', { onclick: () => { if (!over) { over = true; inp.blur(); finish(false); } } }, '모르겠어요'), h('button.sub', { onclick: () => { inp.value = ''; okb.disabled = true; } }, '다시 쓰기'), okb));
-      if (rot.on) toast('펜으로 쓸 때는 아이패드를 가로로 들어 주세요.');
     }
     if (T.ask === 'sound') autoSay(w, 'listen'); else autoSay(w, 'ask');
   });

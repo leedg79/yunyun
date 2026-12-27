@@ -8,8 +8,8 @@ export const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d
 export const dayDate = n => new Date(n * 864e5); // UTC로 읽을 것
 export const weekday = n => dayDate(n).getUTCDay();
 
-export const emptyState = () => ({ v: 1, book: null, words: {}, daily: {}, sweep: [], sweepRes: {}, sweepDone: {}, asked: {}, groupSeen: {}, stars: {}, ls: null, wb: {},
-  settings: { perDay: 15, weekend: false, auto: true, hideKo: false, hideEn: false, sound: 'less', input: 'pad' } });
+export const emptyState = () => ({ v: 1, book: null, words: {}, daily: {}, sweep: [], sweepRes: {}, sweepDone: {}, asked: {}, groupSeen: {}, stars: {}, ls: null, wb: {}, today: null, act: {}, miss: {}, mine: [],
+  settings: { perDay: 15, weekend: false, hideKo: false, hideEn: false, sound: 'less', input: 'pad' } });
 
 // need: 뜻(mean)과 철자(form) 중 아직 확인하지 않은 쪽. 첫 확인을 한 문제로 줄이고 3일 뒤 반대쪽을 물음
 export const other = side => side === 'form' ? 'mean' : 'form';
@@ -19,7 +19,7 @@ export const learnedRec = t => ({ st: 'L', ...base(t) });
 export const knownRec = (t, side = '', type = '') => ({ st: 'L', ...base(t), lv: 1, due: t + IV[1], ok: 2, need: other(side), lt: type });
 export const markedRec = t => ({ st: 'M', ...base(t), due: t });
 
-export const day = (S, t) => (S.daily[t] ||= { learn: 0, review: 0, check: 0, book: 0, q: 0, ok: 0, nw: 0, kn: 0, mk: 0, rv: 0 });
+export const day = (S, t) => (S.daily[t] ||= { learn: 0, review: 0, check: 0, book: 0, q: 0, ok: 0, nw: 0, kn: 0, mk: 0, rv: 0, rw: 0, sp: 0, ar: {} });
 
 // 체크 결과 반영. 그날 첫 답만 부르도록 화면에서 보장함
 export function applyCheck(S, k, ok, t, { kind = 'due', type = '', side = '' } = {}) {
@@ -53,19 +53,10 @@ export function checkQueue(list, S, t) {
   return [...due, ...mark, ...sweep];
 }
 
-// 새 단어 수: 주말·밀린 복습·최근 점수를 반영
+// 하루 최소 학습량. 앱이 마음대로 줄이거나 늘리지 않고, 복습이 밀리면 알려만 줌
 export function quota(list, S, t) {
-  const s = S.settings, wd = weekday(t);
-  if (!s.weekend && (wd === 0 || wd === 6)) return { n: 0, why: 'weekend' };
-  let n = s.perDay, why = '';
-  if (s.auto) {
-    const sc = Object.keys(S.daily).map(Number).filter(x => x < t && S.daily[x].q >= 10).sort((a, b) => b - a).slice(0, 3).map(x => S.daily[x].ok / S.daily[x].q);
-    if (sc.length === 3 && sc.every(x => x < .8) && n > 10) { n = 10; why = 'low'; }
-    else if (sc.length === 3 && sc.every(x => x >= .9) && n < 20) { n = Math.min(20, n + 5); why = 'high'; }
-    const o = overdue(list, S, t);
-    if (o > 80) { n = 0; why = 'behind'; } else if (o > 30) { n = Math.min(n, 5); why = 'behind'; }
-  }
-  return { n, why };
+  const wd = weekday(t), off = !S.settings.weekend && (wd === 0 || wd === 6);
+  return { n: off ? 0 : S.settings.perDay, why: off ? 'weekend' : overdue(list, S, t) > 30 ? 'behind' : '' };
 }
 
 // 글자를 끝낼 때마다(또는 100단어마다) 지난 글자에서 20문제. 오래 안 본 글자일수록 많이

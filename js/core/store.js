@@ -10,7 +10,7 @@ export const put = (st, k, v) => tx(st, 'readwrite', s => s.put(v, k));
 
 export let S = emptyState();
 export let book = null;
-export function migrate(o) { const e = emptyState(); return { ...e, ...o, settings: { ...e.settings, ...(o?.settings || {}) } }; }
+export function migrate(o) { const e = emptyState(); if (o?.ls) o = { ...o, ls: null }; return { ...e, ...o, settings: { ...e.settings, ...(o?.settings || {}) } }; }
 export async function load() {
   S = migrate(await get('kv', 'state'));
   if (S.book) { const b = await get('kv', 'book:' + S.book); book = b ? prepBook(b) : null; }
@@ -23,7 +23,7 @@ export function save() {
 }
 export async function replaceState(o) { const keep = S.book; S = migrate(o); if (keep) S.book = keep; await save(); }
 export async function listBooks() { return (await get('kv', 'books')) || []; }
-export async function useBook(id) { const b = await get('kv', 'book:' + id); if (!b) return false; book = prepBook(b); S.book = id; S.ls = null; await save(); return true; }
+export async function useBook(id) { const b = await get('kv', 'book:' + id); if (!b) return false; book = prepBook(b); S.book = id; S.today = null; await save(); return true; }
 
 export const GROUP = 100;
 export async function importBook(file, onStep) {

@@ -1,0 +1,10 @@
+/* 아이패드: 문제와 정답 화면을 크게 */
+.tall .ask,.tall .study>div{gap:1.1rem}.tall .ask .big,.tall .study .big{font-size:4.8rem}.tall .big.long{font-size:3.5rem}.tall .ask .mean,.tall .study .mean{font-size:2rem}.tall .ask .muted{font-size:1.05rem}
+.tall .study .ex,.tall .gap{font-size:1.75rem}.tall .study .exko,.tall .ask .exko{font-size:1.3rem}.tall .opt{min-height:4.8rem;font-size:1.4rem}.tall .opt.en{font-size:1.8rem}.tall .slots{font-size:2.7rem}.tall .slots span{min-width:2.4rem;height:3.6rem}.tall .slots.long{font-size:2rem}.tall .slots.long span{min-width:1.8rem}
+.tall .pad button{height:3.7rem;font-size:1.5rem}.tall .pad .w{font-size:1.05rem}.tall .chunks{font-size:1.4rem}.tall .heard{font-size:1.15rem}.tall .wc .ex{font-size:1.4rem}.tall .wc .exko{font-size:1.12rem}.tall .say{height:3.1rem}.tall .say.xl{height:7rem;width:7rem}.tall .cmp .word{font-size:2.4rem}.tall .cmp.many .word{font-size:1.6rem}.tall .cmp .mean{font-size:1.3rem}.tall .cmp button{height:min(100%,16rem)}
+.tall .study .l .big,.tall .study .l .big.long{font-size:min(4.8rem,calc(150cqi / var(--n)))}
+/* 아이패드 홈: 왼쪽 게이지와 메뉴, 오른쪽 오늘의 단어 */
+.tall .home{grid-template-columns:minmax(0,4.2fr) minmax(0,5.8fr);grid-template-rows:minmax(0,1fr) minmax(0,1.15fr);gap:.8rem 1.6rem}.tall .words{grid-column:2;grid-row:1/3}.tall .home>.center{grid-column:2;grid-row:1/3}
+.tall .gauge{flex-direction:row;gap:1.2rem}.tall .gauge p{white-space:pre-line;text-align:left;line-height:1.6}.tall .ring{width:auto;height:100%;max-height:13rem;flex:none}.tall .ring b{font-size:3.2rem}.tall .ring b.full{font-size:2.7rem}.tall .wrows{grid-auto-rows:minmax(1.55rem,2.6rem)}.tall .ring span{font-size:.95rem}.tall .step b{font-size:1.12rem}.tall .step.next b{font-size:1.3rem}.tall .step span{font-size:.95rem}
+.tall .wrow .en{font-size:1.08rem}.tall .wrow .m{font-size:.95rem}.tall .cells{width:11.5rem}.tall .cells i{height:1rem}.tall .names{font-size:.78rem}.tall .now .cells{width:13rem}
+.tall .tok{min-height:3.6rem;font-size:1.6rem;padding:.2rem 1.2rem}.tall .line{min-height:4.4rem}.tall .sent{height:4rem;font-size:1.6rem}.tall .mw{font-size:3rem}

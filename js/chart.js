@@ -18,3 +18,15 @@ export function chart(S, t, days, W = 560, H = 210) {
 // 자리에 맞는 크기로 그리고, 화면 크기가 바뀌면 다시 그림
 export function plot(S, t, days) { const e = document.createElement('div'); e.className = 'plot'; const f = () => { if (e.offsetWidth) e.innerHTML = chart(S, t, days, e.offsetWidth, e.offsetHeight); }; new ResizeObserver(f).observe(e); return e; }
 export const legend = '<span class="key"><i style="background:#c98544"></i>학습(분)</span><span class="key"><i style="background:#f2ca7a"></i>복습(분)</span><span class="key"><i style="background:#3f7f4a;border-radius:9rem"></i>체크 점수</span>';
+
+// 영역별 정답률. 문제가 5개보다 적은 영역은 점을 찍지 않음
+export function radar(xs) {
+  const A = [['mean', '뜻'], ['sound', '듣기'], ['form', '철자'], ['ex', '예문']], r = A.map(([k]) => { const q = xs.reduce((s, d) => s + (d.ar?.[k]?.[0] || 0), 0), ok = xs.reduce((s, d) => s + (d.ar?.[k]?.[1] || 0), 0); return q >= 5 ? Math.round(ok / q * 100) : null; });
+  const R = 68, P = [[0, -1], [1, 0], [0, 1], [-1, 0]], at = (i, v) => `${130 + P[i][0] * R * v / 100} ${105 + P[i][1] * R * v / 100}`; let o = '';
+  for (const v of [50, 100]) o += `<path d="M${P.map((_, i) => at(i, v)).join('L')}Z" fill="${v === 100 ? '#fbf4e8' : 'none'}" stroke="#e8d5ba"/>`; o += '<path d="M130 37V173M62 105H198" stroke="#e8d5ba"/>';
+  if (r.every(v => v !== null)) o += `<path d="M${r.map((v, i) => at(i, v)).join('L')}Z" fill="#c98544" fill-opacity=".28" stroke="#b5712f" stroke-width="2.5" stroke-linejoin="round"/>`;
+  r.forEach((v, i) => { if (v !== null) { const [x, y] = at(i, v).split(' '); o += `<circle cx="${x}" cy="${y}" r="4.500" fill="#b5712f" stroke="#fffdf8" stroke-width="1.500"/>`; } });
+  const T = [[130, 14, 'middle', 0], [206, 101, 'start', 17], [130, 192, 'middle', 0], [54, 101, 'end', 17]];
+  A.forEach(([, n], i) => { const [x, y, a, dy] = T[i], v = r[i] === null ? '-' : r[i] + '%'; o += dy ? `<text x="${x}" y="${y}" text-anchor="${a}" font-size="14" fill="#46290f"><tspan font-weight="700">${n}</tspan><tspan x="${x}" dy="${dy}" fill="#7d5a38">${v}</tspan></text>` : `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="14" fill="#46290f"><tspan font-weight="700">${n}</tspan><tspan dx="6" fill="#7d5a38">${v}</tspan></text>`; });
+  return `<svg viewBox="0 0 260 204" role="img" aria-label="영역별 정답률: ${A.map(([, n], i) => n + ' ' + (r[i] === null ? '문제 적음' : r[i] + '%')).join(', ')}">${o}</svg>`;
+}

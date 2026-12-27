@@ -1,27 +1,25 @@
 import * as store from './core/store.js'; import { unlock, stop } from './core/audio.js'; import * as timer from './core/timer.js'; import { dayNum } from './core/schedule.js';
-import { toast } from './ui.js';
+import { toast, fits, h } from './ui.js';
 import home from './screens/home.js'; import learn from './screens/learn.js'; import check from './screens/check.js'; import review from './screens/review.js'; import wordbook from './screens/wordbook.js';
-import progress from './screens/progress.js'; import settings from './screens/settings.js'; import history from './screens/history.js'; import setup from './screens/setup.js';
+import progress from './screens/progress.js'; import settings from './screens/settings.js'; import history from './screens/history.js'; import setup from './screens/setup.js'; import mine from './screens/mine.js';
 // 화면 등록. 새 메뉴는 여기에 한 줄 추가. mode가 있으면 학습 시간을 기록함
-const SCREENS = { home: [home], learn: [learn, 'learn'], check: [check, 'check'], review: [review, 'review'], wordbook: [wordbook, 'book'], progress: [progress], settings: [settings], history: [history], setup: [setup] };
+const SCREENS = { home: [home], learn: [learn, 'learn'], check: [check, 'check'], review: [review, 'review'], wordbook: [wordbook, 'book'], progress: [progress], settings: [settings], history: [history], setup: [setup], mine: [mine, 'learn'] };
 const view = document.getElementById('view'); let clean = null, cur = 'home', opened = dayNum();
 export const ctx = { get S() { return store.S; }, get book() { return store.book; }, get t() { return dayNum(); }, save: store.save, go };
 function go(name, p = {}) {
   stop(); clean?.(); clean = null; if (!store.book && !['setup', 'settings'].includes(name)) name = 'setup';
   const [f, mode] = SCREENS[name]; cur = name; timer.setMode(mode || null); view.replaceChildren(); view.dataset.screen = name; clean = f(view, ctx, p) || null;
 }
-// 항상 가로로 보이게: 세로로 들면 내용을 90도 돌림
-const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(probe);
-export const rot = { on: false };
+// 크기와 여백은 CSS가 화면에 맞춰 정함. 여기서는 아이패드·아이폰 배치만 고름
+const root = document.documentElement;
 function fit() {
-  const W = innerWidth, H = innerHeight, p = H > W, a = document.getElementById('app'), c = getComputedStyle(probe), [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(c['padding' + k]) || 0);
-  rot.on = p; const w = p ? H : W, hh = p ? W : H; a.style.width = w + 'px'; a.style.height = hh + 'px'; a.style.transform = p ? `translateX(${W}px) rotate(90deg)` : '';
-  const [pt, pr, pb, pl] = p ? [r, b, l, t] : [t, r, b, l], side = Math.max(pl, pr);
-  for (const [k, v] of Object.entries({ pt, pb: Math.min(pb, 14), pl: side, pr: side })) a.style.setProperty('--' + k, v + 'px');
-  a.classList.toggle('tall', Math.min(w, hh) >= 600);
-  document.documentElement.style.fontSize = Math.max(13, Math.min(22, hh / 24, w / 46)) + 'px'; dispatchEvent(new Event('refit'));
+  const tall = fits(); document.getElementById('app').classList.toggle('tall', tall);
+  if (!tall && !document.querySelector('link[href="css/iphone.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: 'css/iphone.css' }));
+  document.getElementById('app').classList.toggle('short', !tall); dispatchEvent(new Event('refit'));
 }
-addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); fit();
+addEventListener('resize', fit); fit();
+// 아이폰·아이패드는 회전하거나 글자판이 닫힌 뒤 화면이 밀린 채 남아 누르는 자리가 어긋날 수 있어 되돌림
+const back0 = () => setTimeout(() => { if (scrollX || scrollY || root.scrollTop) scrollTo(0, 0); }, 300); addEventListener('orientationchange', back0); document.addEventListener('focusout', back0);
 // 확대 막기
 for (const e of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(e, x => x.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
