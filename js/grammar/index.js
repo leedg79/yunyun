@@ -1,9 +1,9 @@
 // 문법 레벨과 차례. 수업을 추가하려면 내용 파일을 만들어 files에 넣기만 하면 됨
 import { parse } from '../core/grammar.js';
-import s1 from './starter-1.js'; import s2 from './starter-2.js'; import s3 from './starter-3.js';
+import s1 from './starter-1.js'; import s2 from './starter-2.js'; import s3 from './starter-3.js'; import s4 from './starter-4.js'; import s5 from './starter-5.js'; import s7 from './starter-7.js'; import s9 from './starter-9.js'; import s11 from './starter-11.js'; import s13 from './starter-13.js';
 const ch = s => s.trim().split('\n').map(l => { const [t, ...u] = l.split('|').map(x => x.trim()); return { title: t, units: u }; });
 const LV = [
-  { id: 'S', name: '스타터', about: '문장의 기본', files: [s1, s2, s3], toc: `
+  { id: 'S', name: '스타터', about: '문장의 기본', files: [s1, s2, s3, s4, s5, s7, s9, s11, s13], toc: `
 기초|단어의 종류|문장의 구성
 명사와 관사|셀 수 있는 명사|셀 수 없는 명사|관사
 대명사|인칭대명사|this, that, it

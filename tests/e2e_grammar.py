@@ -1,7 +1,8 @@
-# 문법 화면 점검: python3 tests/e2e_grammar.py [캡처 폴더]. 모든 수업을 아이패드 크기로, 일부를 아이폰 크기로 끝까지 풀어 봄
-import sys,datetime,threading,http.server,functools,random
+# 문법 화면 점검: python3 tests/e2e_grammar.py [캡처 폴더]. 모든 수업을 아이패드 크기로, 일부를 아이폰 크기로 끝까지 풀어 봄.
+# 수업이 많아 나눠 돌림: LESSONS=0:19 처럼 범위를 주면 그 수업만(앞뒤 수업은 마친 것으로 둠). SIZE=ph면 아이폰 크기로만
+import os,sys,datetime,threading,http.server,functools,random
 from playwright.sync_api import sync_playwright
-OUT=sys.argv[1] if len(sys.argv)>1 else None;errs=[];random.seed(5)
+A,B=map(int,os.environ.get('LESSONS','0:19').split(':'));PH=os.environ.get('SIZE')=='ph';OUT=sys.argv[1] if len(sys.argv)>1 else None;errs=[];random.seed(5)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 srv=http.server.ThreadingHTTPServer(('localhost',0),functools.partial(H,directory='.'));threading.Thread(target=srv.serve_forever,daemon=True).start();URL=f'http://localhost:{srv.server_port}/'
@@ -24,7 +25,7 @@ def play(p,n,wrong=.15):
     if p.query_selector('.opts'):
         p.locator('.opt').nth(random.randrange(p.locator('.opt').count())).click();p.wait_for_selector('.res');fit(p,n);p.click('.foot .go');return 'q'
     if p.query_selector('.foot .go:has-text("해석 보기")'):
-        p.locator('.ask .chk').first.click();p.click('.foot .go');fit(p,n);assert p.query_selector('.why');p.click('.foot .go');return 'ex'
+        p.locator('.ask .chk').first.click();p.query_selector('.why') or p.click('.foot .go');fit(p,n);assert p.query_selector('.why');p.click('.foot .go');return 'ex'
     en=p.evaluate("()=>[...document.querySelectorAll('.chk .en')].map(e=>e.textContent)")
     if en:
         x=p.evaluate("async(en)=>{const g=await import('./js/grammar/index.js'),c=await import('./js/core/grammar.js');for(const L of g.ALL)for(const s of c.sentences(L))if(s.chunks.length===en.length&&s.chunks.every((k,i)=>c.plain(k)===en[i]))return s}",en);assert x,en
@@ -55,24 +56,24 @@ def run(p,n,limit=999):
 ST="async(e)=>{const S=(await import('./js/core/store.js')).S;return eval(e)}"
 with sync_playwright() as pw:
     b=pw.chromium.launch()
-    for nm,w,h,path,cnt in (('아이패드',1180,820,'',99),('아이폰',844,390,'iphone/',6),('작은 아이폰',667,375,'iphone/',4),('아이패드 미니',1133,744,'',3)):
+    for nm,w,h,path,cnt in ((('작은 아이폰',667,375,'iphone/',99),) if PH else (('아이패드',1180,820,'',99),) if A else (('아이패드',1180,820,'',99),('아이폰',844,390,'iphone/',6),('작은 아이폰',667,375,'iphone/',4),('아이패드 미니',1133,744,'',3))):
         c=b.new_context(viewport={'width':w,'height':h},timezone_id='Asia/Seoul',locale='ko-KR',has_touch=True);c.add_init_script("speechSynthesis.speak=u=>{(window.__say=window.__say||[]).push([u.lang,u.text]);setTimeout(()=>u.onend&&u.onend(),5)}")
         p=c.new_page();p.on('pageerror',lambda e:(errs.append(('오류',str(e))),print('PAGEERROR',e)));p.on('console',lambda m:(errs.append(('콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None)
-        D=datetime.datetime(2026,12,28,17,0);p.clock.set_fixed_time(D);p.goto(URL+path);p.wait_for_selector('.tops');fit(p,nm+' 첫 화면');p.click('[data-go=glevels]');fit(p,nm+' 레벨')
+        D=datetime.datetime(2026,12,28,17,0);p.clock.set_fixed_time(D);p.goto(URL+path);p.wait_for_selector('.tops');p.evaluate("async([a,b])=>{const g=await import('./js/grammar/index.js'),s=await import('./js/core/store.js');g.ALL.forEach((l,i)=>{if(i<a||i>=b)s.S.gram.done[l.id]={t:1,n:1}});await s.save()}",[A,B]);p.goto(URL+path);p.wait_for_selector('.tops');fit(p,nm+' 첫 화면');p.click('[data-go=glevels]');fit(p,nm+' 레벨')
         for k in '123':
             p.click(f'[data-lv="{k}"]');fit(p,nm+' 레벨'+k);p.click('.bar .ib')
-        p.click('[data-lv="S"]');fit(p,nm+' 챕터');ids=p.evaluate("async()=>(await import('./js/grammar/index.js')).ALL.map(l=>l.id)");tot={}
+        p.click('[data-lv="S"]');fit(p,nm+' 챕터');ids=p.evaluate("async()=>(await import('./js/grammar/index.js')).ALL.map(l=>l.id)");ALLN=len(ids);ids=ids[A:B];tot={}
         for i,id in enumerate(ids[:cnt]):
             assert p.evaluate("async()=>{const g=await import('./js/grammar/index.js'),c=await import('./js/core/grammar.js'),S=(await import('./js/core/store.js')).S;return c.nextLesson(S.gram,g.level('S').lessons).id}")==id;p.click('.bar .go')
             if i==1:
                 run(p,id,9);p.click('.bar .ib');assert '까지' in p.inner_text('.lrow.next');at=p.evaluate(ST,f"S.gram.at['{id}']");p.goto(URL+path);p.click('[data-go=glevels]');p.click('[data-lv="S"]');p.click('.lrow.next .lgo');p.wait_for_selector('.stage>.foot');assert at>0
-            lg=run(p,id);assert '마쳤어요' in p.inner_text('.center h1');fit(p,id+' 끝');assert ('warm' in lg)==(i>1),(id,lg[:3])
+            lg=run(p,id);assert '마쳤어요' in p.inner_text('.center h1');fit(p,id+' 끝');assert ('warm' in lg)==(i>1 or (i==0 and (A>0 or B<ALLN))),(id,lg[:3])
             for k in lg:tot[k]=tot.get(k,0)+1
-            if '챕터 점검' in p.inner_text('.center') and w==1180:
+            if '챕터 점검' in p.inner_text('.center') and w!=844:
                 p.click('.sub:has-text("챕터 점검")');k=run(p,id+' 점검');assert len(k)==(15 if len(ids)>2 else len(k)),len(k);assert '문제 중' in p.inner_text('.center h1');fit(p,'점검 끝');p.click('.center>.go')
             else:p.click('.sub:has-text("문장 모음")');p.wait_for_selector('.nrow');fit(p,'문장 모음');p.click('.ib:has-text("해석 가리기")');p.locator('.nko').first.click();p.click('.ib:has-text("틀린 문장만")');p.click('.bar .ib')
             p.wait_for_selector('.lvl')
-        g=p.evaluate(ST,"({done:Object.keys(S.gram.done).length,read:Object.keys(S.gram.read).length,at:Object.keys(S.gram.at).length,sec:Object.values(S.daily)[0].gram})");print(nm,len(ids[:cnt]),'수업',tot,g);assert g['done']==min(cnt,len(ids)) and g['at']==0 and g['sec']>0
+        g=p.evaluate(ST,"({done:Object.keys(S.gram.done).length,read:Object.keys(S.gram.read).length,at:Object.keys(S.gram.at).length,sec:Object.values(S.daily)[0].gram})");print(nm,len(ids[:cnt]),'수업',tot,g);assert g['done']==min(cnt,len(ids))+ALLN-len(ids) and g['at']==0 and g['sec']>0
         say=p.evaluate("__say");assert any(a=='ko-KR' for a,_ in say) and any(a=='en-US' for a,_ in say);assert not [t for a,t in say if a=='ko-KR' and any('a'<=ch.lower()<='z' for ch in t)];
         if w==1180:print('읽는 소리 보기',say[:8])
         p.click('.bar .ib');p.click('.bar .ib');p.wait_for_selector('.tops');fit(p,nm+' 첫 화면 뒤')
