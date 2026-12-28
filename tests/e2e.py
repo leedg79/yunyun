@@ -16,6 +16,8 @@ def fits(p,n):
     const f=document.querySelector('#view .foot, #view .opts, #view .pad'),k=document.querySelector('#view .ask>*:first-child');return o.slice(0,6)}""")
     if not r:r=p.evaluate("""()=>{const o=[];for(const [a,b] of [['.ring','.gauge>p'],['.ring .in>b','.ring .in>span']]){const x=document.querySelector(a)?.getBoundingClientRect(),y=document.querySelector(b)?.getBoundingClientRect();if(x&&y&&x.right>y.left+1&&x.left<y.right-1&&x.bottom>y.top+1&&x.top<y.bottom-1)o.push('겹침 '+a+' '+b)}for(const w of document.querySelectorAll('.home .wrow')){const r=w.getBoundingClientRect();for(const c of w.children){const q=c.getBoundingClientRect();if(q.right>r.right+1)o.push('칸 넘침 '+w.textContent)}}return o}""")
     if r:errs.append((n,r));print('  화면 벗어남',n,r)
+def op(p,path=''):
+    p.goto(URL+path);p.wait_for_selector('.tops');p.click('[data-go=home]');p.wait_for_selector('.home,.center')
 KIND={'뜻 고르기':'mean','듣고 단어 고르기':'listen','듣고 뜻 고르기':'hear','뜻 보고 단어 고르기':'word','예문에 맞는 단어 고르기':'cloze','빈칸 채우기':'blank','철자 쓰기':'spell'};cur={}
 def kind(p):
     p.wait_for_selector('.ask .muted');return KIND[p.inner_text('.ask .muted >> nth=0').split(',')[0].strip()]
@@ -61,7 +63,7 @@ with sync_playwright() as pw:
     c=b.new_context(viewport={'width':1180,'height':820},device_scale_factor=1,has_touch=True,timezone_id='Asia/Seoul',locale='ko-KR');c.add_init_script(INIT);p=c.new_page()
     p.on('pageerror',lambda e:(errs.append(('오류',str(e))),print('PAGEERROR',e)));p.on('console',lambda m:(errs.append(('콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None)
     D=datetime.datetime(2026,12,28,16,0)
-    def setday(n):p.clock.set_fixed_time(D+datetime.timedelta(days=n));p.goto(URL);p.wait_for_selector('.home,.center')
+    def setday(n):p.clock.set_fixed_time(D+datetime.timedelta(days=n));op(p)
     setday(0);shot(p,'01-setup')
     with p.expect_file_chooser() as f:p.click('.go')
     f.value.set_files(ZIP);p.wait_for_selector('.dlg',timeout=60000);shot(p,'02-first');p.click('.dlg .sub');fits(p,'home0')
@@ -73,7 +75,7 @@ with sync_playwright() as pw:
     d=st("Object.values(S.daily)[0]");print('첫날',d,p.inner_text('.mini b'));assert d['nw']==15 and p.inner_text('.mini b')=='100%'
     p.click('.sub:has-text("내 문장 쓰기")');p.fill('.sent','You like it');p.click('.sentrow .go');p.wait_for_selector('.toast:has-text("넣어서")');w=p.inner_text('.mw');p.fill('.sent',f'This is {w.split(",")[0]} for me.');shot(p,'31-sentence');fits(p,'mine');p.click('.sentrow .go');assert st("S.mine.length")==1;p.click('.ib:has-text("쓴 문장")');shot(p,'32-mine');fits(p,'mine-list');p.click('.bar .ib');p.click('.bar .ib')
     # 한 묶음 더: 두 문제만 풀고 나갔다가 이어서
-    p.click('[data-go=learn]');p.click('.sub:has-text("한 묶음 더")');study(p,'extra',9);p.click('.bar .ib');p.wait_for_selector('.home');shot(p,'33-home-extra');fits(p,'home-extra');act=st("S.act");assert len(act)==5 and sum(sum(x) for x in act.values())>0;p.goto(URL);p.wait_for_selector('.home');assert st("S.act")==act
+    p.click('[data-go=learn]');p.click('.sub:has-text("한 묶음 더")');study(p,'extra',9);p.click('.bar .ib');p.wait_for_selector('.home');shot(p,'33-home-extra');fits(p,'home-extra');act=st("S.act");assert len(act)==5 and sum(sum(x) for x in act.values())>0;op(p);p.wait_for_selector('.home');assert st("S.act")==act
     p.click('[data-go=learn]');p.click('.mini');shot(p,'34-list');fits(p,'list');assert p.locator('.dlg .wrow').count()==20;p.click('.dlg .go');lg=study(p,'extra2');assert 'intro' not in lg;assert st("Object.values(S.daily)[0].nw")==20;p.click('.bar .ib');p.wait_for_selector('.home');assert '+5개' in p.inner_text('.ring');shot(p,'35-home-100');fits(p,'home1')
     # 안내 문구가 떠 있어도 버튼이 눌리는지
     p.evaluate("import('./js/ui.js').then(u=>u.toast('안내 문구'))");p.wait_for_selector('.toast');p.click('.step.book',timeout=1500);p.wait_for_selector('.wb');p.click('.bar .ib')
@@ -120,12 +122,12 @@ with sync_playwright() as pw:
     p.click('.step.book');p.click('.bar .ib')
     r_=p.evaluate('''async()=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js'),z=await import('./js/core/quiz.js');const w=s.book.byK.get('castle');s.S.settings.input='pen';const b=document.createElement('div');b.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem';b.id='tb';const v=document.querySelector('#view');v.replaceChildren(b);window.__r=q.askQ(b,z.makeQ(w,'spell',s.book));return document.querySelector('.pen').getAttribute('autocorrect')}''');assert r_=='off'
     shot(p,'25-pen-empty');p.fill('.pen','cas tle');shot(p,'25-pen');fits(p,'pen');p.click('.foot .go');p.wait_for_selector('.res.good');p.click('.say:has-text("말해 보기")');p.wait_for_selector('.heard.good');shot(p,'26-say');fits(p,'say');p.evaluate("window.__say='cattle'");p.click('.say:has-text("말해 보기")');p.wait_for_function("document.querySelector('.heard').textContent.startsWith('cattle')");p.evaluate("window.__say=null");p.click('.say:has-text("말해 보기")');p.wait_for_selector('.say:has-text("녹음해서 비교")',timeout=15000);print('펜·말해 보기·대체 전환 정상')
-    p.evaluate("async()=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js'),z=await import('./js/core/quiz.js');q.askQ(document.querySelector('#tb'),z.makeQ(s.book.byK.get('quiet'),'blank',s.book))}");shot(p,'27-pen-blank');fits(p,'pen-blank');p.click('.sub:has-text("글자판")');p.wait_for_selector('.pad');fits(p,'pad');p.evaluate("async()=>{const s=await import('./js/core/store.js');await s.save()}");p.goto(URL);p.wait_for_selector('.home')
+    p.evaluate("async()=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js'),z=await import('./js/core/quiz.js');q.askQ(document.querySelector('#tb'),z.makeQ(s.book.byK.get('quiet'),'blank',s.book))}");shot(p,'27-pen-blank');fits(p,'pen-blank');p.click('.sub:has-text("글자판")');p.wait_for_selector('.pad');fits(p,'pad');p.evaluate("async()=>{const s=await import('./js/core/store.js');await s.save()}");op(p);p.wait_for_selector('.home')
     # 그래프에 시간이 있는 상태로 홈
-    p.evaluate("async()=>{const s=await import('./js/core/store.js');let i=0;for(const d of Object.values(s.S.daily)){d.learn=300+i*97%400;d.review=180+i*61%260;i++}await s.save()}");p.goto(URL);p.wait_for_selector('.home');shot(p,'15-home');fits(p,'home')
+    p.evaluate("async()=>{const s=await import('./js/core/store.js');let i=0;for(const d of Object.values(s.S.daily)){d.learn=300+i*97%400;d.review=180+i*61%260;i++}await s.save()}");op(p);p.wait_for_selector('.home');shot(p,'15-home');fits(p,'home')
     p.click('.index .tab');shot(p,'16-letter');p.click('.dlg .sub');p.click('.ib:has-text("지난 기록")');shot(p,'17-history');fits(p,'history');p.click('.bar .ib')
     p.click('.step.book');p.wait_for_timeout(150);shot(p,'18-wordbook');fits(p,'wordbook');p.click('.ib:has-text("뜻 가리기")');p.click('.lets button:text-is("S")');shot(p,'19-wordbook-hide');p.mouse.move(700,200);p.mouse.down();p.mouse.move(400,205);p.mouse.up();p.wait_for_timeout(80);a=p.inner_text('.wb .word >> nth=0');p.click('.ib:has-text("뜻 가리기")')
-    before=st("[S.wb[book.id],book.words.find(w=>!S.words[w.k]).word]");p.goto(URL);p.wait_for_selector('.home');p.click('.step.book');assert p.inner_text('.wb .word >> nth=0')==a,'단어장 위치';print('단어장 위치 유지',a,before);p.click('.bar .ib')
+    before=st("[S.wb[book.id],book.words.find(w=>!S.words[w.k]).word]");op(p);p.wait_for_selector('.home');p.click('.step.book');assert p.inner_text('.wb .word >> nth=0')==a,'단어장 위치';print('단어장 위치 유지',a,before);p.click('.bar .ib')
     p.click('.ib[aria-label=설정]');shot(p,'20-settings');fits(p,'settings')
     with p.expect_download() as dl:p.click('.ib:has-text("파일로 저장")')
     dl.value.save_as('/tmp/bk.json');nw=st("Object.keys(S.words).length")
@@ -138,24 +140,24 @@ with sync_playwright() as pw:
     for w,h in ((1180,820),(820,1180),(1180,820)):p.set_viewport_size({'width':w,'height':h})
     p.wait_for_timeout(200);assert not p.is_visible('#turn');x=p.evaluate(HIT);assert not x,('안 눌리는 버튼',x);print('화면을 돌린 뒤 안 눌리는 버튼 0')
     for n,(w,h) in {'iphone':(844,390),'se':(667,375),'mini':(1133,744)}.items():
-        p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(300);p.goto(URL);p.wait_for_selector('.home');assert not p.evaluate(HIT),n;shot(p,'23-'+n);fits(p,n);p.click('.step.book');p.wait_for_timeout(100);shot(p,'24-'+n);fits(p,n+'-wb');print(n,'카드',len(p.query_selector_all('.wc')));p.click('.bar .ib')
+        p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(300);op(p);p.wait_for_selector('.home');assert not p.evaluate(HIT),n;shot(p,'23-'+n);fits(p,n);p.click('.step.book');p.wait_for_timeout(100);shot(p,'24-'+n);fits(p,n+'-wb');print(n,'카드',len(p.query_selector_all('.wc')));p.click('.bar .ib')
         for ty in KIND.values():
             p.evaluate("async(t)=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js'),z=await import('./js/core/quiz.js');const b=document.createElement('div');b.style.cssText='flex:1;min-height:0;display:flex;flex-direction:column;gap:.5rem';const v=document.querySelector('#view');v.replaceChildren(b);q.askQ(b,z.makeQ(s.book.byK.get('experiment'),t,s.book))}",ty);fits(p,n+'-'+ty)
         shot(p,'28-'+n+'-spell');p.click('.pad button:text-is("모르겠어요")');p.wait_for_selector('.ans');shot(p,'29-'+n+'-ans');fits(p,n+'-ans')
         for lw in ('department store','refrigerator','communication','hippopotamus'):
             p.evaluate("async(k)=>{const q=await import('./js/screens/question.js'),s=await import('./js/core/store.js');q.answerView(document.querySelector('#view>div'),s.book.byK.get(k),{ok:false,mine:'x'})}",lw);fits(p,n+'-'+lw)
     # 아이폰용 주소: 새로 시작해 교재 불러오기 → 5개 학습
-    c2=b.new_context(viewport={'width':844,'height':390},device_scale_factor=2,has_touch=True,timezone_id='Asia/Seoul',locale='ko-KR');c2.add_init_script(INIT);q=c2.new_page();q.on('pageerror',lambda e:(errs.append(('아이폰 오류',str(e))),print('PAGEERROR',e)));q.on('console',lambda m:(errs.append(('아이폰 콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None);q.clock.set_fixed_time(D);q.goto(URL+'iphone/');q.wait_for_selector('.center')
+    c2=b.new_context(viewport={'width':844,'height':390},device_scale_factor=2,has_touch=True,timezone_id='Asia/Seoul',locale='ko-KR');c2.add_init_script(INIT);q=c2.new_page();q.on('pageerror',lambda e:(errs.append(('아이폰 오류',str(e))),print('PAGEERROR',e)));q.on('console',lambda m:(errs.append(('아이폰 콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None);q.clock.set_fixed_time(D);op(q,'iphone/');q.wait_for_selector('.center')
     with q.expect_file_chooser() as f:q.click('.go')
-    f.value.set_files(ZIP);q.wait_for_selector('.dlg',timeout=60000);q.click('.dlg .sub');q.evaluate("async()=>{const s=await import('./js/core/store.js');s.S.settings.perDay=5;await s.save()}");q.goto(URL+'iphone/');q.wait_for_selector('.home');shot(q,'40-iphone');fits(q,'iphone-home');q.click('[data-go=learn]');lg=study(q,'p');shot(q,'41-iphone-end');fits(q,'iphone-end');print('아이폰용 학습',len(lg));q.click('.bar .ib');q.wait_for_selector('.home');assert not q.evaluate(HIT);shot(q,'42-iphone-home');q.click('.ib:has-text("지난 기록")');shot(q,'43-iphone-history');fits(q,'iphone-history')
-    q.evaluate("navigator.serviceWorker.ready.then(()=>1)");q.wait_for_timeout(1500);q.reload();q.wait_for_selector('.home');c2.set_offline(True);q.goto(URL+'iphone/');q.wait_for_selector('.home');assert q.evaluate("document.documentElement.dataset.device")=='iphone';print('아이폰용 오프라인 열림');c2.close()
+    f.value.set_files(ZIP);q.wait_for_selector('.dlg',timeout=60000);q.click('.dlg .sub');q.evaluate("async()=>{const s=await import('./js/core/store.js');s.S.settings.perDay=5;await s.save()}");op(q,'iphone/');q.wait_for_selector('.home');shot(q,'40-iphone');fits(q,'iphone-home');q.click('[data-go=learn]');lg=study(q,'p');shot(q,'41-iphone-end');fits(q,'iphone-end');print('아이폰용 학습',len(lg));q.click('.bar .ib');q.wait_for_selector('.home');assert not q.evaluate(HIT);shot(q,'42-iphone-home');q.click('.ib:has-text("지난 기록")');shot(q,'43-iphone-history');fits(q,'iphone-history')
+    q.evaluate("navigator.serviceWorker.ready.then(()=>1)");q.wait_for_timeout(1500);q.reload();q.wait_for_selector('.tops');c2.set_offline(True);op(q,'iphone/');q.wait_for_selector('.home');assert q.evaluate("document.documentElement.dataset.device")=='iphone';print('아이폰용 오프라인 열림');c2.close()
     # 새로 고침 버튼
-    p.set_viewport_size({'width':1180,'height':820});p.goto(URL);p.evaluate("navigator.serviceWorker.ready.then(()=>1)");p.reload();p.wait_for_selector('.home');p.click('.rf');p.wait_for_selector('.toast:has-text("최신 버전")');n0=st("Object.keys(S.words).length")
+    p.set_viewport_size({'width':1180,'height':820});p.goto(URL);p.evaluate("navigator.serviceWorker.ready.then(()=>1)");p.reload();p.wait_for_selector('.tops');p.click('.rf');p.wait_for_selector('.toast:has-text("최신 버전")');n0=st("Object.keys(S.words).length")
     f_=DIR+'/js/version.js';open(f_,'w').write("export const VERSION = '9.9.9';\n");subprocess.run(['node','tools/build-sw.mjs'],cwd=DIR,check=True);p.goto(URL);p.wait_for_selector('.rf.new');p.wait_for_timeout(1500);shot(p,'30-refresh')
     with p.expect_navigation(timeout=30000):p.click('.rf')
-    p.wait_for_selector('.home');p.wait_for_timeout(300);p.click('.rf');p.wait_for_selector('.toast:has-text("9.9.9")');assert st("Object.keys(S.words).length")==n0;open(f_,'w').write("export const VERSION = '9.9.10';\n");subprocess.run(['node','tools/build-sw.mjs'],cwd=DIR,check=True)
+    p.wait_for_selector('.tops');p.wait_for_timeout(300);p.click('.rf');p.wait_for_selector('.toast:has-text("9.9.9")');assert st("Object.keys(S.words).length")==n0;open(f_,'w').write("export const VERSION = '9.9.10';\n");subprocess.run(['node','tools/build-sw.mjs'],cwd=DIR,check=True)
     with p.expect_navigation(timeout=30000):p.click('.rf')
-    p.wait_for_selector('.home');p.wait_for_timeout(300);p.click('.rf');p.wait_for_selector('.toast:has-text("9.9.10")');print('새로 고침: 새 버전 적용, 기록 유지',n0)
+    p.wait_for_selector('.tops');p.wait_for_timeout(300);p.click('.rf');p.wait_for_selector('.toast:has-text("9.9.10")');print('새로 고침: 새 버전 적용, 기록 유지',n0)
     # 오프라인
-    c.set_offline(True);srv.shutdown();p.reload();p.wait_for_selector('.home');print('오프라인 열림');b.close()
+    c.set_offline(True);srv.shutdown();p.reload();p.wait_for_selector('.tops');print('오프라인 열림');b.close()
 print('문제',len(errs),errs[:10]);sys.exit(1 if errs else 0)

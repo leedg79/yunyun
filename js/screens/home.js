@@ -1,6 +1,6 @@
-import { h, icon, dialog, toast } from '../ui.js'; import { ring, rows, plus } from './today.js'; import { todayStat, sum } from '../core/cycle.js';
+import { h, bar, icon, dialog, toast } from '../ui.js'; import { ring, rows, plus } from './today.js'; import { todayStat, sum } from '../core/cycle.js';
 import * as up from '../core/update.js'; import { VERSION } from '../version.js'; import { quota, letterStat, nextNew, dayDate } from '../core/schedule.js';
-async function refresh(b, c) {
+export async function refresh(b, c) {
   b.disabled = true; b.classList.add('spin'); try { if (!await up.check(true)) toast(`최신 버전이에요 (${VERSION})`); else { toast('새 버전을 받고 있어요.'); await c.save(); if (!await up.apply()) toast('새 버전이 아직 준비 중이에요. 몇 분 뒤에 다시 눌러 주세요.'); } }
   catch { toast('인터넷 연결을 확인하고 다시 눌러 주세요.'); } b.disabled = false; b.classList.remove('spin');
 }
@@ -19,7 +19,7 @@ export default function (v, c, p) {
     if (r === 'wb') c.go('wordbook', { letter: l }); if (r === 'rv') c.go('review', { letter: l });
   }
   const time = Math.floor(sum(['learn', 'review', 'check', 'book'].map(k => d[k] || 0)) / 60), more = rest(x.extra), n = x.words.slice(0, x.goal).filter(k => S.words[k]).length;
-  v.append(h('div.bar', h('h1', `${D.getUTCMonth() + 1}월 ${D.getUTCDate()}일 ${'일월화수목금토'[D.getUTCDay()]}요일`), h('span.muted.grow', late && rest(x.check) ? '밀린 체크가 있어요. 체크하기부터 해요' : ''), h('button.ib', { onclick: () => c.go('history') }, '지난 기록'), h('button.ib', { onclick: () => c.go('progress') }, '배운 진도'), rb, h('button.ib', { onclick: () => c.go('settings'), 'aria-label': '설정' }, icon('gear'))),
+  v.append(bar(`${D.getUTCMonth() + 1}월 ${D.getUTCDate()}일 ${'일월화수목금토'[D.getUTCDay()]}요일`, () => c.go('top'), h('span.muted.grow', late && rest(x.check) ? '밀린 체크가 있어요. 체크하기부터 해요' : ''), h('button.ib', { onclick: () => c.go('history') }, '지난 기록'), h('button.ib', { onclick: () => c.go('progress') }, '배운 진도'), rb, h('button.ib', { onclick: () => c.go('settings'), 'aria-label': '설정' }, icon('gear'))),
     h('div.home', h('div.gauge', ring(x.pct, x.pct === null ? '쉬는 날' : x.pct === 100 ? '오늘 목표 끝' : '오늘 진도', plus(S, x)), h('p.muted', `공부 ${time}분`, d.q > 0 && `\n체크 ${Math.round(d.ok / d.q * 100)}점`)),
       h('div.steps',
         step('check', 'pen', '체크하기', x.check[1] ? rest(x.check) ? `${rest(x.check)}문제 남음` : '오늘 끝' : '아직 없음', x.check),

@@ -8,6 +8,6 @@ export function setMode(m) { if (mode && n) save(); mode = m; n = 0; touch(); }
 export const active = (now, lastAct, hidden) => !hidden && now - lastAct < IDLE;
 export function start() {
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, touch, { passive: true, capture: true });
-  setInterval(() => { if (mode && active(Date.now(), last, document.hidden)) { day(S, dayNum())[mode]++; if (++n % 10 === 0) save(); } }, 1000);
+  setInterval(() => { if (mode && active(Date.now(), last, document.hidden)) { const d = day(S, dayNum()); d[mode] = (d[mode] || 0) + 1; if (++n % 10 === 0) save(); } }, 1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode) save(); else touch(); });
 }

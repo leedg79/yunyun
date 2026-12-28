@@ -1,5 +1,5 @@
 import { h, bar, dialog, tell, toast, fits } from '../ui.js'; import { listBooks, useBook, replaceState } from '../core/store.js'; import { emptyState, dayDate } from '../core/schedule.js'; import { pickBook } from './setup.js'; import { VERSION } from '../version.js';
-export default function (v, c) {
+export default function (v, c, p = {}) {
   const { S } = c, set = S.settings, list = h('div.scroll', { style: 'flex:1' });
   const seg = (key, opts) => { const e = h('div.seg'), d = () => e.replaceChildren(...opts.map(([x, l]) => h('button' + (set[key] === x ? '.on' : ''), { onclick: () => { set[key] = x; c.save(); d(); } }, l))); d(); return e; };
   const row = (t, p, ...x) => h('div.set', h('div', h('b', t), p && h('p', p)), ...x);
@@ -11,5 +11,5 @@ export default function (v, c) {
     row('자동 발음', '줄여서: 단어를 처음 볼 때와 틀렸을 때만 들려줘요. 듣기 문제는 항상 나와요.', seg('sound', [['less', '줄여서'], ['all', '항상'], ['off', '끔']])), fits() && row('철자 쓰는 방법', '펜은 아이패드의 손글씨 입력을 써요. 설정 앱의 Apple Pencil에서 손글씨 입력을 켜고, 영어 키보드를 추가해 두세요.', seg('input', [['pad', '글자판'], ['pen', '펜']])),
     row('교재', '같은 단어의 기억 기록은 교재끼리 함께 써요.', books), row('기록 백업', '앱을 지우거나 기기를 바꾸기 전에 파일로 저장해 두세요. 교재 파일은 따로 보관해야 해요.', h('button.ib', { onclick: backup }, '파일로 저장'), h('button.ib', { onclick: restore }, '불러오기')),
     row('기록 지우기', '배운 단어와 학습 시간이 모두 사라져요.', h('button.ib', { onclick: async () => { if (await dialog('모든 기록을 지울까요?', '되돌릴 수 없어요. 필요하면 먼저 백업해 주세요.', [['취소', 0, true], ['모두 지우기', 1]])) { await replaceState(emptyState()); c.go('home'); } } }, '모두 지우기')), row('버전', VERSION));
-  v.append(bar('설정', () => c.go('home')), list);
+  v.append(bar('설정', () => c.go(p.from || 'home')), list);
 }

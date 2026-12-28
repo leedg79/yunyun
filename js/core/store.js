@@ -10,7 +10,7 @@ export const put = (st, k, v) => tx(st, 'readwrite', s => s.put(v, k));
 
 export let S = emptyState();
 export let book = null;
-export function migrate(o) { const e = emptyState(); if (o?.ls) o = { ...o, ls: null }; return { ...e, ...o, settings: { ...e.settings, ...(o?.settings || {}) } }; }
+export function migrate(o) { const e = emptyState(); if (o?.ls) o = { ...o, ls: null }; return { ...e, ...o, gram: { ...e.gram, ...(o?.gram || {}) }, settings: { ...e.settings, ...(o?.settings || {}) } }; }
 export async function load() {
   S = migrate(await get('kv', 'state'));
   if (S.book) { const b = await get('kv', 'book:' + S.book); book = b ? prepBook(b) : null; }
