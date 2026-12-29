@@ -59,14 +59,14 @@ with sync_playwright() as pw:
     for nm,w,h,path,cnt in ((('작은 아이폰',667,375,'iphone/',99),) if PH else (('아이패드',1180,820,'',99),) if A else (('아이패드',1180,820,'',99),('아이폰',844,390,'iphone/',6),('작은 아이폰',667,375,'iphone/',4),('아이패드 미니',1133,744,'',3))):
         c=b.new_context(viewport={'width':w,'height':h},timezone_id='Asia/Seoul',locale='ko-KR',has_touch=True);c.add_init_script("speechSynthesis.speak=u=>{(window.__say=window.__say||[]).push([u.lang,u.text]);setTimeout(()=>u.onend&&u.onend(),5)}")
         p=c.new_page();p.on('pageerror',lambda e:(errs.append(('오류',str(e))),print('PAGEERROR',e)));p.on('console',lambda m:(errs.append(('콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None)
-        D=datetime.datetime(2026,12,28,17,0);p.clock.set_fixed_time(D);p.goto(URL+path);p.wait_for_selector('.tops');p.evaluate("async([a,b])=>{const g=await import('./js/grammar/index.js'),s=await import('./js/core/store.js');g.ALL.forEach((l,i)=>{if(i<a||i>=b)s.S.gram.done[l.id]={t:1,n:1}});await s.save()}",[A,B]);p.goto(URL+path);p.wait_for_selector('.tops');fit(p,nm+' 첫 화면');p.click('[data-go=glevels]');fit(p,nm+' 레벨')
+        D=datetime.datetime(2026,12,28,17,0);p.clock.set_fixed_time(D);p.goto(URL+path);p.click('[data-kid="0"]');p.wait_for_selector('.tops.three');p.evaluate("async([a,b])=>{const g=await import('./js/grammar/index.js'),s=await import('./js/core/store.js');g.ALL.forEach((l,i)=>{if(i<a||i>=b)s.S.gram.done[l.id]={t:1,n:1}});await s.save()}",[A,B]);p.goto(URL+path);p.click('[data-kid="0"]');p.wait_for_selector('.tops.three');fit(p,nm+' 첫 화면');p.click('[data-go=glevels]');fit(p,nm+' 레벨')
         for k in '123':
             p.click(f'[data-lv="{k}"]');fit(p,nm+' 레벨'+k);p.click('.bar .ib')
         p.click('[data-lv="S"]');fit(p,nm+' 챕터');ids=p.evaluate("async()=>(await import('./js/grammar/index.js')).ALL.map(l=>l.id)");ALLN=len(ids);ids=ids[A:B];tot={}
         for i,id in enumerate(ids[:cnt]):
             assert p.evaluate("async()=>{const g=await import('./js/grammar/index.js'),c=await import('./js/core/grammar.js'),S=(await import('./js/core/store.js')).S;return c.nextLesson(S.gram,g.level('S').lessons).id}")==id;p.click('.bar .go')
             if i==1:
-                run(p,id,9);p.click('.bar .ib');assert '까지' in p.inner_text('.lrow.next');at=p.evaluate(ST,f"S.gram.at['{id}']");p.goto(URL+path);p.click('[data-go=glevels]');p.click('[data-lv="S"]');p.click('.lrow.next .lgo');p.wait_for_selector('.stage>.foot');assert at>0
+                run(p,id,9);p.click('.bar .ib');assert '까지' in p.inner_text('.lrow.next');at=p.evaluate(ST,f"S.gram.at['{id}']");p.goto(URL+path);p.click('[data-kid="0"]');p.click('[data-go=glevels]');p.click('[data-lv="S"]');p.click('.lrow.next .lgo');p.wait_for_selector('.stage>.foot');assert at>0
             lg=run(p,id);assert '마쳤어요' in p.inner_text('.center h1');fit(p,id+' 끝');assert ('warm' in lg)==(i>1 or (i==0 and (A>0 or B<ALLN))),(id,lg[:3])
             for k in lg:tot[k]=tot.get(k,0)+1
             if '챕터 점검' in p.inner_text('.center') and w!=844:

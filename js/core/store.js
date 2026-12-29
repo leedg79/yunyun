@@ -10,16 +10,24 @@ export const put = (st, k, v) => tx(st, 'readwrite', s => s.put(v, k));
 
 export let S = emptyState();
 export let book = null;
-export function migrate(o) { const e = emptyState(); if (o?.ls) o = { ...o, ls: null }; return { ...e, ...o, gram: { ...e.gram, ...(o?.gram || {}) }, settings: { ...e.settings, ...(o?.settings || {}) } }; }
+export function migrate(o) { const e = emptyState(); if (o?.ls) o = { ...o, ls: null }; return { ...e, ...o, gram: { ...e.gram, ...(o?.gram || {}) }, read: { ...e.read, ...(o?.read || {}) }, ph: { ...e.ph, ...(o?.ph || {}) }, rb: { ...e.rb, ...(o?.rb || {}) }, settings: { ...e.settings, ...(o?.settings || {}) } }; }
+// 아이 두 명. 이름은 이 기기에만 저장함. 첫째 기록은 예전부터 쓰던 자리를 그대로 씀
+export let kid = 0; export let names = ['', ''];
+const KEYS = ['state', 'state:2']; let ready = false;
+export async function loadKids() { names = (await get('kv', 'kids'))?.names || ['', '']; }
+export async function setName(i, n) { names = names.map((x, j) => j === i ? n : x); await put('kv', 'kids', { names }); }
+// 다른 아이로 바꿈. 쓰던 기록을 먼저 저장하고 나서 바꿔 끼움
+export async function pick(i) { if (ready && i === kid) return; if (ready) await save(); while (busy) await busy; const st = await get('kv', KEYS[i]); kid = i; S = migrate(st); ready = true; if (S.book && book?.id !== S.book) await loadBook(); }
+async function loadBook() { const b = await get('kv', 'book:' + S.book); book = b ? prepBook(b) : null; }
 export async function load() {
-  S = migrate(await get('kv', 'state'));
-  if (S.book) { const b = await get('kv', 'book:' + S.book); book = b ? prepBook(b) : null; }
+  await loadKids(); S = migrate(await get('kv', KEYS[0])); kid = 0; ready = true;
+  if (S.book) await loadBook();
 }
 let busy = null, again = false, onFail = () => {};
 export const setFail = f => { onFail = f; };
 export function save() {
   if (busy) { again = true; return busy; }
-  return busy = put('kv', 'state', JSON.parse(JSON.stringify(S))).catch(e => onFail(e)).finally(() => { busy = null; if (again) { again = false; return save(); } });
+  return busy = put('kv', KEYS[kid], JSON.parse(JSON.stringify(S))).catch(e => onFail(e)).finally(() => { busy = null; if (again) { again = false; return save(); } });
 }
 export async function replaceState(o) { const keep = S.book; S = migrate(o); if (keep) S.book = keep; await save(); }
 export async function listBooks() { return (await get('kv', 'books')) || []; }
@@ -28,6 +36,7 @@ export async function useBook(id) { const b = await get('kv', 'book:' + id); if 
 export const GROUP = 100;
 export async function importBook(file, onStep) {
   let es; try { es = await openZip(file); } catch { throw new Error('교재 파일(zip)이 아니에요. 받은 zip 파일을 풀지 말고 그대로 골라 주세요.'); }
+  const rj = es.find(e => e.name === 'reader.json'); if (rj) throw new Error('리딩북 파일이에요. 둘째 화면의 Reading에서 불러와 주세요.');
   const bj = es.find(e => e.name === 'book.json'); if (!bj) throw new Error('교재 정보가 없는 파일이에요. 초등영단어_교재파일.zip을 골라 주세요.');
   const b = JSON.parse(new TextDecoder().decode(await readEntry(file, bj)));
   if (b.format !== 'vocab-book' || !Array.isArray(b.words) || !b.words.length) throw new Error('이 앱에서 쓰는 교재 파일이 아니에요.');
@@ -44,4 +53,16 @@ export async function clip(id, t) {
   const k = `${book.id}/${t}/${Math.floor(id / GROUP)}`; let g = cache.get(k);
   if (!g) { g = await get('audio', k); if (!g) return null; cache.set(k, g); if (cache.size > 6) cache.delete(cache.keys().next().value); }
   const x = g.idx[id]; return x ? new Blob([new Uint8Array(g.buf, x[0], x[1])], { type: 'audio/mpeg' }) : null;
+}
+
+// ---- 리딩북: 개인 파일(zip)로 받아 이 기기에만 둠 ----
+export async function listReaders() { return (await get('kv', 'readers')) || []; }
+export const getReader = id => get('kv', 'reader:' + id);
+export const readerFile = (id, name) => get('audio', `r:${id}/${name}`);
+export async function importReader(file, onStep) {
+  let es; try { es = await openZip(file); } catch { throw new Error('리딩북 파일(zip)이 아니에요. 받은 zip 파일을 풀지 말고 그대로 골라 주세요.'); }
+  const j = es.find(e => e.name === 'reader.json'); if (!j) throw new Error('리딩북 정보가 없는 파일이에요. 리딩북 zip을 골라 주세요.');
+  const b = JSON.parse(new TextDecoder().decode(await readEntry(file, j))); if (b.format !== 'reader-book' || !b.units?.length) throw new Error('이 앱에서 쓰는 리딩북 파일이 아니에요.');
+  const fs = es.filter(e => e !== j && !e.name.endsWith('/')); let n = 0; for (const e of fs) { await put('audio', `r:${b.id}/${e.name}`, await readEntry(file, e)); onStep?.(++n / fs.length); }
+  await put('kv', 'reader:' + b.id, b); const l = (await listReaders()).filter(x => x.id !== b.id); l.push({ id: b.id, title: b.title, units: b.units.length }); await put('kv', 'readers', l); navigator.storage?.persist?.().catch(() => {}); return b;
 }

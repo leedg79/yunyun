@@ -3,7 +3,7 @@ import { h, bar, icon, sayBtn } from '../ui.js'; import { sayText } from '../cor
 const last = {};
 export function levels(v, c) {
   const G = c.S.gram;
-  v.append(bar('그래머', () => c.go('top'), h('div.grow'), h('span.muted', `읽은 문장 ${readCount(G)}개`)), h('div.lvs', LEVELS.map(l => { const n = l.lessons.filter(x => G.done[x.id]).length, m = l.lessons.length;
+  v.append(bar('Grammar', () => c.go('top'), h('div.grow'), h('span.muted', `읽은 문장 ${readCount(G)}개`)), h('div.lvs', LEVELS.map(l => { const n = l.lessons.filter(x => G.done[x.id]).length, m = l.lessons.length;
     return h('button.lv' + (m ? '' : '.off'), { onclick: () => c.go('glevel', { id: l.id }), 'data-lv': l.id }, h('b', l.name), h('span', l.about), h('u', h('i', { style: `width:${m ? n / m * 100 : 0}%` })), h('p.muted', m ? `수업 ${n} / ${m}개` : '차례만 볼 수 있어요. 수업은 준비 중이에요')); })));
 }
 export function level(v, c, p) {

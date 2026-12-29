@@ -17,7 +17,7 @@ def fits(p,n):
     if not r:r=p.evaluate("""()=>{const o=[];for(const [a,b] of [['.ring','.gauge>p'],['.ring .in>b','.ring .in>span']]){const x=document.querySelector(a)?.getBoundingClientRect(),y=document.querySelector(b)?.getBoundingClientRect();if(x&&y&&x.right>y.left+1&&x.left<y.right-1&&x.bottom>y.top+1&&x.top<y.bottom-1)o.push('겹침 '+a+' '+b)}for(const w of document.querySelectorAll('.home .wrow')){const r=w.getBoundingClientRect();for(const c of w.children){const q=c.getBoundingClientRect();if(q.right>r.right+1)o.push('칸 넘침 '+w.textContent)}}return o}""")
     if r:errs.append((n,r));print('  화면 벗어남',n,r)
 def op(p,path=''):
-    p.goto(URL+path);p.wait_for_selector('.tops');p.click('[data-go=home]');p.wait_for_selector('.home,.center')
+    p.goto(URL+path);p.click('[data-kid="0"]');p.click('[data-go=home]');p.wait_for_selector('.home,.center')
 KIND={'뜻 고르기':'mean','듣고 단어 고르기':'listen','듣고 뜻 고르기':'hear','뜻 보고 단어 고르기':'word','예문에 맞는 단어 고르기':'cloze','빈칸 채우기':'blank','철자 쓰기':'spell'};cur={}
 def kind(p):
     p.wait_for_selector('.ask .muted');return KIND[p.inner_text('.ask .muted >> nth=0').split(',')[0].strip()]
@@ -131,9 +131,9 @@ with sync_playwright() as pw:
     p.click('.ib[aria-label=설정]');shot(p,'20-settings');fits(p,'settings')
     with p.expect_download() as dl:p.click('.ib:has-text("파일로 저장")')
     dl.value.save_as('/tmp/bk.json');nw=st("Object.keys(S.words).length")
-    p.click('.ib:has-text("모두 지우기")');p.click('.dlg .sub');p.wait_for_selector('.home');assert st("Object.keys(S.words).length")==0;p.click('.ib[aria-label=설정]')
+    p.click('.ib:has-text("모두 지우기")');p.click('.dlg .sub');p.wait_for_selector('.tops.three');p.click('[data-go=home]');p.wait_for_selector('.home');assert st("Object.keys(S.words).length")==0;p.click('.ib[aria-label=설정]')
     with p.expect_file_chooser() as f:p.click('.ib:text-is("불러오기")')
-    f.value.set_files('/tmp/bk.json');p.click('.dlg .go');p.wait_for_selector('.home');assert st("Object.keys(S.words).length")==nw;print('백업·복원',nw)
+    f.value.set_files('/tmp/bk.json');p.click('.dlg .go');p.wait_for_selector('.tops.three');p.click('[data-go=home]');p.wait_for_selector('.home');assert st("Object.keys(S.words).length")==nw;print('백업·복원',nw)
     # 세로로 들면 안내만, 다시 가로로 돌리면 모든 버튼이 눌림
     HIT="()=>[...document.querySelectorAll('#view button:not([disabled])')].filter(b=>{const r=b.getBoundingClientRect();if(!r.width||b.closest('.scroll'))return false;const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !(e===b||b.contains(e))}).map(b=>b.className)"
     p.set_viewport_size({'width':820,'height':1180});p.wait_for_timeout(200);assert p.is_visible('#turn') and not p.is_visible('.home');shot(p,'21-portrait')
