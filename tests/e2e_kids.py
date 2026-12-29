@@ -17,7 +17,7 @@ def right(p,sel):
     """가끔 틀린 보기를 먼저 누르고, 맞는 보기를 누름"""
     if random.random()<.3:p.locator(sel+':not([data-ok])').first.click();p.wait_for_timeout(30)
     p.click(sel+'[data-ok]')
-def go(p):p.click('.stage .foot .go:not([disabled]):not(.hearit)')
+def go(p):p.click('.stage .foot .go:not([disabled])')
 def phonics(p,id):
     kinds=[]
     for _ in range(80):
@@ -28,7 +28,15 @@ def phonics(p,id):
             b=p.locator('.pcv').bounding_box();assert p.is_disabled('.foot .go');p.mouse.move(b['x']+b['width']*.3,b['y']+20);p.mouse.down()
             for i in range(12):p.mouse.move(b['x']+b['width']*(.3+.35*(i%2)),b['y']+20+i*(b['height']-40)/12)
             p.mouse.up();look(p,'trace');k='trace';go(p)
-        elif p.query_selector('.hearit'):look(p,'read');p.click('.hearit');p.wait_for_selector('.foot .go:not(.hearit):not([disabled])');look(p,'read2');k='read';go(p)
+        elif p.query_selector('.mic'):
+            line=p.query_selector('.psent') is not None;w=p.inner_text('.psent' if line else '.pword').replace('\n',' ').strip();k='read' if line else 'echo' if len(w)==1 else 'speak';look(p,k);assert p.is_disabled('.foot .go')
+            if k=='echo':p.click('.mic');p.wait_for_selector('.foot .go:not([disabled])');look(p,'echo2')
+            else:
+                bad=random.random()<.35
+                if bad:
+                    p.evaluate("x=>{window.__hear=x}",['zebra'] if not line else [' '.join(w.split()[:-1])]);p.click('.mic');p.wait_for_selector('.miss' if line else '.sayout:has-text("들렸어요")');look(p,k+'-again');assert p.is_disabled('.foot .go');p.wait_for_selector('.mic:not([disabled])')
+                p.evaluate("x=>{window.__hear=x}",[w.lower().rstrip('.')]);p.click('.mic');p.wait_for_selector('.foot .go:not([disabled])');look(p,k+'-ok');assert '○' in p.inner_text('.pko' if line else '.sayout.good')
+            go(p)
         elif p.query_selector('.popts'):k=p.inner_text('.ask .muted');look(p,'고르기-'+k[:5]);right(p,'.pop');p.wait_for_selector('.foot .go');look(p,'고른뒤-'+k[:5]);go(p)
         elif p.query_selector('.ps'):
             look(p,'build');w=p.evaluate("async()=>{const m=await import('./js/phonics/index.js'),pic=document.querySelector('.bigpic').textContent,t=[...document.querySelectorAll('.pt')].map(e=>e.textContent),n=document.querySelectorAll('.ps').length;return m.LESSONS.flatMap(l=>l.words).find(w=>w.pic===pic&&w.w.length===n&&[...w.w].every(c=>t.includes(c))).w}")
@@ -61,7 +69,7 @@ def reading(p,id):
     p.wait_for_selector('.center');look(p,'read-end');return r[1]
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']);c=b.new_context(viewport={'width':667,'height':375} if PH else {'width':1180,'height':820},has_touch=True,timezone_id='Asia/Seoul',locale='ko-KR')
-    c.add_init_script("speechSynthesis.speak=u=>{(window.__say=window.__say||[]).push(u.text);setTimeout(()=>u.onend&&u.onend(),3)};HTMLMediaElement.prototype.play=function(){window.__n=(window.__n||0)+1;const u=this.src;setTimeout(()=>{if(this.src===u)this.onended&&this.onended()},8);return Promise.resolve()}")
+    c.add_init_script("speechSynthesis.speak=u=>{(window.__say=window.__say||[]).push(u.text);setTimeout(()=>u.onend&&u.onend(),3)};HTMLMediaElement.prototype.play=function(){window.__n=(window.__n||0)+1;const u=this.src;setTimeout(()=>{if(this.src===u)this.onended&&this.onended()},8);return Promise.resolve()};class R{start(){setTimeout(()=>{this.onspeechstart?.();this.onresult({results:[(window.__hear||[]).map(t=>({transcript:t}))]})},30)}abort(){}};window.webkitSpeechRecognition=R;Object.defineProperty(window,'SpeechRecognition',{value:undefined});class M{constructor(){this.mimeType='audio/mp4'}start(){}stop(){this.ondataavailable?.({data:new Blob(['x'])});this.onstop?.()}};window.MediaRecorder=M;const T=setTimeout;navigator.mediaDevices.getUserMedia=()=>Promise.resolve({getTracks:()=>[{stop(){}}]})")
     p=c.new_page();p.set_default_timeout(8000);p.on('pageerror',lambda e:(errs.append(('오류',str(e))),print('PAGEERROR',e)));p.on('console',lambda m:(errs.append(('콘솔',m.text)),print('CONSOLE',m.text)) if m.type=='error' else None);p.clock.set_fixed_time(datetime.datetime(2026,12,30,16,0))
     if 'kids' in PART:
         # 예전 판의 기록이 첫째 것으로 이어지는지
@@ -75,7 +83,7 @@ with sync_playwright() as pw:
         pick(p,1);ids=p.evaluate("async()=>(await import('./js/phonics/index.js')).LESSONS.map(l=>l.id)")
         for id in ids if not PH else [ids[0],ids[3],ids[7],ids[10],ids[18]]:
             p.click('[data-go=plist]') if p.query_selector('[data-go=plist]') else None;p.click(f'[data-id="{id}"]');k=phonics(p,id);print(id,len(k),end=' ',flush=True);p.click('.center .go');p.wait_for_selector('[data-go=plist]')
-        say=p.evaluate("window.__say");en=[x for x in say if not any('가'<=q<='힣' for q in x)];print('\n파닉스 통과, 기기 음성으로 읽은 영어',en[:5]);assert not en
+        say=p.evaluate("window.__say||[]");en=[x for x in say if not any('가'<=q<='힣' for q in x)];print('\n파닉스 통과, 기기 음성으로 읽은 영어',en[:5]);assert not en
     if 'rd' in PART:
         pick(p,0);ids=p.evaluate("async()=>(await import('./js/reading/index.js')).TEXTS.map(l=>l.id)")
         for id in ids if not PH else ids[::4]:
@@ -90,7 +98,7 @@ with sync_playwright() as pw:
         while True:
             p.wait_for_selector('.rbook,.popts')
             if p.query_selector('.popts'):break
-            p.wait_for_timeout(80);p.locator('.rl').last.click();look(p,f'rb-page{n}');n+=1;go(p);p.wait_for_timeout(30)
+            p.wait_for_timeout(80);p.locator('.rl').last.click();look(p,f'rb-page{n}');t=p.locator('.rl').last.inner_text();p.evaluate('x=>{window.__hear=x}',[t.lower() if n else 'they are']);p.click('.sub:has-text("따라 읽기")');p.wait_for_selector('.miss' if not n else '.pko:has-text("모두 잘 읽었어요")');look(p,f'rb-say{n}');p.wait_for_selector('.sub:has-text("따라 읽기"):not([disabled])');n+=1;go(p);p.wait_for_timeout(30)
         assert n==4;q=0
         for _ in range(7):p.wait_for_selector('.popts');look(p,'rb-quiz' if _<3 else 'rb-fill');right(p,'.pop');p.wait_for_selector('.foot .go');look(p,'rb-quiz2' if _<3 else 'rb-fill2');go(p);p.wait_for_timeout(30)
         p.wait_for_selector('.center');look(p,'rb-end');assert p.evaluate(ST,"S.rb.done['reader-1/u01'].n")==1;p.click('.center .go');p.wait_for_selector('[data-go=shelf]:has-text("1 / 1")');look(p,'top2-after');print('리딩북 통과')

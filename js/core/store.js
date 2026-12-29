@@ -66,3 +66,5 @@ export async function importReader(file, onStep) {
   const fs = es.filter(e => e !== j && !e.name.endsWith('/')); let n = 0; for (const e of fs) { await put('audio', `r:${b.id}/${e.name}`, await readEntry(file, e)); onStep?.(++n / fs.length); }
   await put('kv', 'reader:' + b.id, b); const l = (await listReaders()).filter(x => x.id !== b.id); l.push({ id: b.id, title: b.title, units: b.units.length }); await put('kv', 'readers', l); navigator.storage?.persist?.().catch(() => {}); return b;
 }
+// 낱말로 찾은 단어 교재 녹음(어느 아이 화면에서든)
+let words = null; export async function clipOf(w) { if (!words) { const b = book || (await listBooks())[0] && await get('kv', 'book:' + (await listBooks())[0].id); if (!b) return null; words = { id: b.id, m: new Map(b.words.map(x => [x.word.toLowerCase(), x.id])) }; } const i = words.m.get(w); if (!i) return null; const g = await get('audio', `${words.id}/w/${Math.floor(i / GROUP)}`), x = g?.idx[i]; return x ? new Blob([new Uint8Array(g.buf, x[0], x[1])], { type: 'audio/mpeg' }) : null; }
