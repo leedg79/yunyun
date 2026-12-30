@@ -22,9 +22,9 @@ let keep = null; // 아이폰에서 읽는 중에 말소리 객체가 치워지�
 async function play(w, t, text) { stop(); const me = tok; let b = null; try { b = await clip(w.id, t); } catch { /* 음원 없음 */ } if (me !== tok) return false; return b ? playBlob(b) : speak(text); }
 export const sayWord = w => play(w, 'w', w.word);
 export const sayEx = w => play(w, 's', w.ex);
-export async function record(ms = 2600) {
+export async function record(ms = 2600, onstart) {
   const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-  try { const r = new MediaRecorder(st), c = []; r.ondataavailable = e => c.push(e.data); const end = new Promise(ok => { r.onstop = ok; }); r.start(); await new Promise(ok => setTimeout(ok, ms)); r.stop(); await end; return new Blob(c, { type: r.mimeType }); }
+  try { const r = new MediaRecorder(st), c = []; r.ondataavailable = e => c.push(e.data); const end = new Promise(ok => { r.onstop = ok; }); r.start(); onstart?.(); await new Promise(ok => setTimeout(ok, ms)); r.stop(); await end; return new Blob(c, { type: r.mimeType }); }
   finally { st.getTracks().forEach(t => t.stop()); }
 }
 // 자동 발음. 줄여서: 처음 볼 때와 틀렸을 때만 / 항상 / 끔(듣기 문제는 언제나 들려줌)

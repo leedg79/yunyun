@@ -8,7 +8,7 @@ export const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d
 export const dayDate = n => new Date(n * 864e5); // UTC로 읽을 것
 export const weekday = n => dayDate(n).getUTCDay();
 
-export const emptyState = () => ({ v: 1, book: null, words: {}, daily: {}, sweep: [], sweepRes: {}, sweepDone: {}, asked: {}, groupSeen: {}, stars: {}, ls: null, wb: {}, today: null, act: {}, miss: {}, mine: [], gram: { at: {}, done: {}, read: {}, miss: {}, check: {} }, read: { done: {}, taps: {} }, ph: { at: {}, done: {}, say: {} }, rb: { done: {} },
+export const emptyState = () => ({ v: 1, book: null, words: {}, daily: {}, sweep: [], sweepRes: {}, sweepDone: {}, asked: {}, groupSeen: {}, stars: {}, ls: null, wb: {}, today: null, act: {}, miss: {}, mine: [], gram: { at: {}, done: {}, read: {}, miss: {}, check: {} }, read: { done: {}, taps: {}, part: {} }, ph: { at: {}, done: {}, say: {}, part: {} }, rb: { done: {}, part: {} },
   settings: { perDay: 15, weekend: false, hideKo: false, hideEn: false, sound: 'less', input: 'pad' } });
 
 // need: 뜻(mean)과 철자(form) 중 아직 확인하지 않은 쪽. 첫 확인을 한 문제로 줄이고 3일 뒤 반대쪽을 물음

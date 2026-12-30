@@ -1,5 +1,5 @@
 // 둘째의 파닉스: 수업 목록, 수업, 낱소리 바꾸기. 안내는 우리말 음성으로 하고 타자 입력은 없음
-import { h, bar, icon, toast } from '../ui.js'; import { stop, record, playBlob } from '../core/audio.js'; import { say, sayPh, sayLetter, guide, own, setOwn } from '../core/snd.js'; import { speakWord, speakLine, echo } from './say.js'; import { LESSONS, STAGES, get } from '../phonics/index.js'; import { steps, retry, PARTS } from '../core/phonics.js';
+import { h, bar, icon } from '../ui.js'; import { stop, playBlob } from '../core/audio.js'; import { take } from '../core/mic.js'; import { flow } from '../flow.js'; import { say, sayPh, sayLetter, guide, own, setOwn } from '../core/snd.js'; import { speakWord, speakLine, echo } from './say.js'; import { LESSONS, STAGES, get } from '../phonics/index.js'; import { steps, retry, PARTS } from '../core/phonics.js';
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), no = b => { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); };
 const spk = (label, f, cls = '') => h('button.say.xl' + cls, { onclick: f, 'aria-label': label }, icon('sound'));
 export function list(v, c) {
@@ -38,20 +38,19 @@ function choose(box, ask, text, q, opts, first, after) {
     box.replaceChildren(h('div.ask', h('div.muted', text), top), h('div.popts', os), foot); ask().then(k => { if (k && !end) first?.(); }); });
 }
 export function lesson(v, c, p) {
-  const { S } = c, L = get(p.id), st = steps(L, LESSONS, Math.random, retry(S.ph.say, L, LESSONS)), box = h('div.stage.ph'), segs = PARTS[L.stage].map(n => h('span', h('u', h('i')), n)), said = new Set(), back = () => c.go('plist'); let live = true;
+  const { S } = c, L = get(p.id), st = steps(L, LESSONS, Math.random, retry(S.ph.say, L, LESSONS)), names = PARTS[L.stage], said = new Set(), back = () => c.go('plist'), part = S.ph.part[L.id] ||= {}, hard = [];
   const ask = k => async () => { if (said.has(k)) return true; said.add(k); return await guide(k); };
-  const seg = i => segs.forEach((e, n) => { const a = st.filter(s => s.s === n).length, b = st.slice(0, i).filter(s => s.s === n).length; e.querySelector('i').style.width = b / a * 100 + '%'; e.classList.toggle('on', st[i]?.s === n); });
-  v.append(bar('', back, h('div.segs.grow', segs)), box); v.querySelector('h1').remove();
-  (async () => { const again = [], hard = []; let stars = 0;
-    for (let i = 0; i < st.length; i++) { seg(i); const s = st[i], ok = await PLAY[s.k](box, s, ask(s.k)); if (!live) return; stop(); if (s.k === 'speak') { S.ph.say[s.w.w] = ok ? 1 : 0; c.save(); if (!ok) hard.push(s.w); else stars++; } else if (ok === false) again.push(s); else if (ok === true) stars++; }
-    seg(st.length); for (const s of again) { await PLAY[s.k](box, s, ask(s.k)); if (!live) return; stop(); }
-    S.ph.done[L.id] = { t: c.t, n: (S.ph.done[L.id]?.n || 0) + 1 }; c.save(); const nx = LESSONS.find(l => !S.ph.done[l.id]);
-    v.replaceChildren(bar('Phonics', back), h('div.center', h('div.bigpic', '🎉'), h('h1', '오늘도 잘했어요'), h('p.muted', `한 번에 맞힌 문제가 ${stars}개예요`), hard.length > 0 && [h('p', '눌러서 한 번 더 들어 봐요. 다음 수업에서 다시 읽어요'), h('div.chips', hard.map(w => h('button.kid-en', { lang: 'en', onclick: () => sayPh(w.w) }, w.pic + ' ' + w.w)))], h('div.row', h('button.sub', { onclick: () => c.go('plesson', { id: L.id }) }, '한 번 더'), nx && h('button.sub', { onclick: () => c.go('plesson', { id: nx.id }) }, '다음 수업'), h('button.go', { onclick: () => c.go('top') }, '오늘은 여기까지')))); guide('end'); })();
-  return () => { live = false; box.stopRe?.(); stop(); c.save(); };
+  // 한 영역: 문제를 차례로 풀고, 틀린 문제는 끝에 한 번 더
+  const run = async (n, { box, on, step }) => { const l = st.filter(s => s.s === n), again = []; let stars = 0;
+    for (let i = 0; i < l.length; i++) { step(i / l.length); const s = l[i], ok = await PLAY[s.k](box, s, ask(s.k)); if (!on()) return; stop(); if (s.k === 'speak') { S.ph.say[s.w.w] = ok ? 1 : 0; c.save(); if (ok) stars++; else if (!hard.includes(s.w)) hard.push(s.w); } else if (ok === false) again.push(s); else if (ok === true) stars++; }
+    step(1); for (const s of again) { await PLAY[s.k](box, s, ask(s.k)); if (!on()) return; stop(); } return stars; };
+  const end = () => { const stars = Object.values(part).reduce((a, b) => a + b, 0); delete S.ph.part[L.id]; S.ph.done[L.id] = { t: c.t, n: (S.ph.done[L.id]?.n || 0) + 1 }; c.save(); const nx = LESSONS.find(l => !S.ph.done[l.id]);
+    v.replaceChildren(bar('Phonics', back), h('div.center', h('div.bigpic', '🎉'), h('h1', '오늘도 잘했어요'), h('p.muted', `한 번에 맞힌 문제가 ${stars}개예요`), hard.length > 0 && [h('p', '눌러서 한 번 더 들어 봐요. 다음 수업에서 다시 읽어요'), h('div.chips', hard.map(w => h('button.kid-en', { lang: 'en', onclick: () => sayPh(w.w) }, w.pic + ' ' + w.w)))], h('div.row', h('button.sub', { onclick: () => c.go('plesson', { id: L.id }) }, '한 번 더'), nx && h('button.sub', { onclick: () => c.go('plesson', { id: nx.id }) }, '다음 수업'), h('button.go', { onclick: () => c.go('top') }, '오늘은 여기까지')))); guide('end'); };
+  const quit = flow(v, { names, cls: 'div.stage.ph', back, part, run, save: () => c.save(), end }); return () => { quit(); c.save(); };
 }
 // 어른용: 낱소리가 어색하면 직접 녹음해 바꿈
 export function sounds(v, c) {
-  const chs = LESSONS.flatMap(l => l.letters.map(x => x.ch)).sort(), row = ch => { const e = h('div.srow'), draw = async () => { const o = await own(ch).catch(() => null), rec = h('button.ib', { onclick: async () => { rec.disabled = true; rec.lastChild.textContent = '말하세요'; try { const b = await record(1500); await setOwn(ch, b); await draw(); await playBlob(b); } catch { toast('마이크를 쓸 수 있게 허용해 주세요.'); draw(); } } }, icon('mic'), h('span', o ? '다시 녹음' : '녹음'));
+  const chs = LESSONS.flatMap(l => l.letters.map(x => x.ch)).sort(), row = ch => { const e = h('div.srow'), draw = async () => { const o = await own(ch).catch(() => null), rec = h('button.ib', { onclick: async () => { rec.disabled = true; const r = await take(t => { rec.lastChild.textContent = t; }, 1500, 'rec'); if (r.rec) { await setOwn(ch, r.rec); await draw(); await playBlob(r.rec); } else draw(); } }, icon('mic'), h('span', o ? '다시 녹음' : '녹음'));
     e.replaceChildren(h('b.kid-en', { lang: 'en' }, ch), h('button.ib', { onclick: () => sayLetter(ch), 'aria-label': ch + ' 소리 듣기' }, icon('sound')), rec, ...(o ? [h('button.ib', { onclick: async () => { await setOwn(ch, null); draw(); } }, '원래대로')] : [])); }; draw(); return e; };
   v.append(bar('소리 바꾸기', () => c.go('plist')), h('p.muted', '소리가 어색하면 녹음을 누르고 1초쯤 짧게 말해 주세요. 녹음은 이 기기에만 저장돼요.'), h('div.scroll.sgrid', chs.map(row))); return () => stop();
 }

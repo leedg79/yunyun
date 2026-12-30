@@ -1,7 +1,7 @@
 # 아이 고르기·파닉스·읽기 점검: python3 tests/e2e_kids.py <리딩북 zip> [캡처 폴더]. SIZE=ph 작은 아이폰, PART=kids,ph,rd,rb 로 나눠 돌릴 수 있음
 import os,sys,datetime,threading,http.server,functools,random
 from playwright.sync_api import sync_playwright
-ZIP=sys.argv[1];OUT=sys.argv[2] if len(sys.argv)>2 else None;PH=os.environ.get('SIZE')=='ph';PART=os.environ.get('PART','kids,ph,rd,rb').split(',');errs=[];random.seed(7);shots=set()
+ZIP=sys.argv[1];OUT=sys.argv[2] if len(sys.argv)>2 else None;PH=os.environ.get('SIZE')=='ph';PART=os.environ.get('PART','kids,ph,rd,rb,mic').split(',');errs=[];random.seed(7);shots=set()
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 srv=http.server.ThreadingHTTPServer(('localhost',0),functools.partial(H,directory='.'));threading.Thread(target=srv.serve_forever,daemon=True).start();URL=f'http://localhost:{srv.server_port}/'+('iphone/' if PH else '')
@@ -34,8 +34,8 @@ def phonics(p,id):
             else:
                 bad=random.random()<.35
                 if bad:
-                    p.evaluate("x=>{window.__hear=x}",['zebra'] if not line else [' '.join(w.split()[:-1])]);p.click('.mic');p.wait_for_selector('.miss' if line else '.sayout:has-text("들렸어요")');look(p,k+'-again');assert p.is_disabled('.foot .go');p.wait_for_selector('.mic:not([disabled])')
-                p.evaluate("x=>{window.__hear=x}",[w.lower().rstrip('.')]);p.click('.mic');p.wait_for_selector('.foot .go:not([disabled])');look(p,k+'-ok');assert '○' in p.inner_text('.pko' if line else '.sayout.good')
+                    p.evaluate("x=>{window.__hear=x}",['zebra'] if not line else [' '.join(w.split()[:-1])]);p.click('.mic');p.wait_for_selector('.miss' if line else '.sayout .res.bad');look(p,k+'-again');assert p.is_disabled('.foot .go');p.wait_for_selector('.mic:not([disabled])')
+                p.evaluate("x=>{window.__hear=x}",[w.lower().rstrip('.')]);p.click('.mic');p.wait_for_selector('.foot .go:not([disabled])');look(p,k+'-ok');assert '○' in p.inner_text('.pko' if line else '.sayout')
             go(p)
         elif p.query_selector('.popts'):k=p.inner_text('.ask .muted');look(p,'고르기-'+k[:5]);right(p,'.pop');p.wait_for_selector('.foot .go');look(p,'고른뒤-'+k[:5]);go(p)
         elif p.query_selector('.ps'):
@@ -93,14 +93,27 @@ with sync_playwright() as pw:
         pick(p,1);p.click('[data-go=shelf]');p.wait_for_selector('.center');look(p,'shelf0')
         with p.expect_file_chooser() as f:p.click('.center .go')
         f.value.set_files(ZIP);p.wait_for_selector('.rc');p.wait_for_timeout(2700);look(p,'shelf');p.click('.rc');p.wait_for_selector('.wcards .wcd');assert p.locator('.wcd img').count()==10;p.wait_for_timeout(200);look(p,'rb-words');p.locator('.wcd').first.click();go(p)
+        for i in range(10):
+            p.wait_for_selector('.mic');p.wait_for_timeout(60);w=p.inner_text('.pword');look(p,'rb-say-word');assert p.is_disabled('.foot .go');p.evaluate('x=>{window.__hear=x}',[w]);p.click('.mic');p.wait_for_selector('.sayout .res.good');look(p,'rb-say-word2');go(p);p.wait_for_timeout(20)
         for _ in range(5):p.wait_for_selector('.wcards.three');p.wait_for_timeout(60);look(p,'rb-game');right(p,'.wcd');p.wait_for_selector('.foot .go');look(p,'rb-game2');go(p)
         n=0
         while True:
             p.wait_for_selector('.rbook,.popts')
             if p.query_selector('.popts'):break
             p.wait_for_timeout(80);p.locator('.rl').last.click();look(p,f'rb-page{n}');t=p.locator('.rl').last.inner_text();p.evaluate('x=>{window.__hear=x}',[t.lower() if n else 'they are']);p.click('.sub:has-text("따라 읽기")');p.wait_for_selector('.miss' if not n else '.pko:has-text("모두 잘 읽었어요")');look(p,f'rb-say{n}');p.wait_for_selector('.sub:has-text("따라 읽기"):not([disabled])');n+=1;go(p);p.wait_for_timeout(30)
-        assert n==4;q=0
+        assert n==4
         for _ in range(7):p.wait_for_selector('.popts');look(p,'rb-quiz' if _<3 else 'rb-fill');right(p,'.pop');p.wait_for_selector('.foot .go');look(p,'rb-quiz2' if _<3 else 'rb-fill2');go(p);p.wait_for_timeout(30)
         p.wait_for_selector('.center');look(p,'rb-end');assert p.evaluate(ST,"S.rb.done['reader-1/u01'].n")==1;p.click('.center .go');p.wait_for_selector('[data-go=shelf]:has-text("1 / 1")');look(p,'top2-after');print('리딩북 통과')
+        # 순서 바꿔 하기: 퀴즈부터 하고 나갔다 와도 마친 표시가 남고, 이어서 처음 안 한 영역으로 감
+        p.click('[data-go=shelf]');p.click('.rc');p.wait_for_selector('.wcards');p.click('[data-seg="4"]')
+        for _ in range(3):p.wait_for_selector('.popts');p.click('.pop[data-ok]');go(p);p.wait_for_timeout(30)
+        p.wait_for_selector('[data-seg="4"].ok');p.wait_for_selector('[data-seg="5"].on');look(p,'jump');p.click('.bar .ib');p.wait_for_selector('.rc');p.click('.rc');p.wait_for_selector('[data-seg="0"].on');assert p.locator('.segs .ok').count()==1;p.click('[data-seg="3"]');p.wait_for_selector('.rbook');p.click('[data-seg="1"]');p.wait_for_selector('.mic');p.wait_for_timeout(300);assert p.locator('.rbook').count()==0
+        for i in (2,0,3,5,1,2):p.click(f'[data-seg="{i}"]')
+        p.wait_for_timeout(400);assert p.locator('.wcards.three').count()==1 and p.locator('.stage').count()==1;print('영역 고르기 통과')
+    if 'mic' in PART:
+        # 소리를 낸 뒤의 아이폰: 재생과 녹음으로 바꾸지 않으면 거절됨. 음성 인식이 막히면 녹음으로 바뀜. 정말 거절이면 안내
+        p.goto(URL);p.wait_for_selector('.kidgo');p.evaluate("()=>{const a={type:'auto'};Object.defineProperty(navigator,'audioSession',{value:a,configurable:true});window.__log=[];const d=()=>Promise.reject(new DOMException('No AVAudioSessionCaptureDevice','NotAllowedError'));navigator.mediaDevices.getUserMedia=()=>{__log.push(a.type);return window.__deny||a.type!=='play-and-record'?d():Promise.resolve({getTracks:()=>[{stop(){}}]})};window.webkitSpeechRecognition.prototype.start=function(){__log.push('sr '+a.type);setTimeout(()=>this.onerror({error:'service-not-allowed'}),5)}}")
+        p.click('[data-kid="1"]');p.click('[data-go=plist]');p.click('[data-id="p10"]');p.click('[data-seg="1"]');p.wait_for_selector('.mic');p.click('.mic');p.wait_for_selector('.sayout small',timeout=9000);look(p,'mic-ear');print(p.evaluate('__log'),p.inner_text('.sayout'));assert p.evaluate("navigator.audioSession.type")=='auto';assert p.locator('.dlg').count()==0;assert set(x.replace('sr ','') for x in p.evaluate('__log'))=={'play-and-record'}
+        p.evaluate('window.__deny=1');p.wait_for_selector('.mic:not([disabled])');p.click('.mic');p.wait_for_selector('.dlg');look(p,'mic-deny');assert 'NotAllowedError' in p.inner_text('.dlg');p.click('.dlg .go');p.wait_for_selector('.foot .go:not([disabled])');print('마이크 통과')
     b.close()
 print('문제',len(errs),errs[:8]);sys.exit(bool(errs))

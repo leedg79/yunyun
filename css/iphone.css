@@ -10,3 +10,5 @@
 .short .pop{min-height:4.2rem;font-size:1.8rem}.short .optpic{font-size:2.3rem}.short .pq{min-height:5.4rem}.short .pt,.short .ps{min-width:3.4rem;height:3.6rem;font-size:2rem}.short .bigpic{font-size:min(3.6rem,18vh)}.short .pword{font-size:2.6rem}.short .say.xl{width:4.4rem;height:4.4rem}.short .say.xl.mid{width:3.2rem;height:3.2rem}.short .say.xl.mid svg{width:1.6rem;height:1.6rem}.short .pshow{min-height:4.2rem}.short .psent{font-size:1.7rem}.short .pcard{padding:0}.short .wcd b{font-size:1.02rem}.short .wcd small{font-size:.72rem}.short .wcd{padding:.2rem}.short .rl{font-size:1.3rem;padding:.2rem .5rem}.short .pko{font-size:.95rem}
 .short .pop.long{font-size:1.35rem}
 .short .mic{min-height:3rem;min-width:11rem;font-size:1rem}.short .mic svg{width:1.4rem;height:1.4rem}.short .sayout{font-size:.95rem;min-height:1.5rem}
+.short .segs.pick{gap:.25rem}.short .segs.pick button{font-size:.76rem;padding:.2rem .15rem .1rem}.short .saypic img{height:7rem}.short .pwd small{font-size:.92rem}
+.short .sayout .res,.short .pko .res{font-size:1rem;padding:.15rem .8rem}
